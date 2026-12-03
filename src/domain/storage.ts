@@ -29,9 +29,14 @@ export function cloneSampleModules(): WorkModule[] {
   return structuredClone([...SAMPLE_MODULES])
 }
 
+/** 預設的專案起始日：當月 1 日 */
+function defaultStartDate(today: string): string {
+  return `${today.slice(0, 8)}01`
+}
+
 export function createDefaultState(today: string): SchedulerState {
   return {
-    startDate: today,
+    startDate: defaultStartDate(today),
     workWeek: 'five',
     capacity: { ...DEFAULT_CAPACITY },
     mode: 'fast_track',
@@ -104,7 +109,10 @@ export function restoreState(raw: string | null, today: string): SchedulerState 
   if (!isRecord(parsed)) return null
 
   return {
-    startDate: typeof parsed.startDate === 'string' && isValidDate(parsed.startDate) ? parsed.startDate : today,
+    startDate:
+      typeof parsed.startDate === 'string' && isValidDate(parsed.startDate)
+        ? parsed.startDate
+        : defaultStartDate(today),
     workWeek: parsed.workWeek === 'six' ? 'six' : 'five',
     capacity: restoreCapacity(parsed.capacity),
     mode: parsed.mode === 'strict' ? 'strict' : 'fast_track',
