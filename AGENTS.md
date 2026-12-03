@@ -14,6 +14,7 @@
 - `vite.config.ts` 的 `base` 必須等於 repo 名稱：GitHub Pages 的專案網站掛在 `/<repo>/` 底下，repo 改名時兩邊一起改。
 - Pages 的來源是 GitHub Actions（`.github/workflows/pages.yml`），只有 push 到 main 才部署。根目錄的 `index.html` 是 Vite 的入口，直接發佈分支的話網站會壞掉。
 - localStorage 的 key 是 `project-scheduler:v1`（`src/domain/storage.ts` 的 `STORAGE_KEY`）。改 `SchedulerState` 的結構時，`restoreState` 要能讀舊格式；不能相容就換 key。否則使用者存的資料會被當成壞資料，退回預設值。
+- 顏色、圓角與字型只在 `src/style.css` 的 `@theme` token 改，元件只寫語意名稱（`bg-surface`、`text-ink`），不寫 Tailwind 調色盤色名。`tests/tokens.test.ts` 會擋色名並檢查文字對比：新增文字色與底色的組合時，把它加進那支測試的 `TEXT_PAIRS`。
 - 排程結果不存進 storage，每次都由狀態重新計算：只要改排程演算法，使用者重新整理後就會看到新結果。
 
 ## 環境與工具
