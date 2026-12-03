@@ -29,3 +29,9 @@ export const TAIWAN_HOLIDAYS: readonly Holiday[] = [
   { date: '2027-12-25', name: '行憲紀念日' },
   { date: '2027-12-31', name: '開國紀念日補假' },
 ]
+
+/**
+ * 公司共同的休假日，跟國定假日一起成為第一次使用時的預設排除日；「加入台灣國定假日」不會帶入。
+ * 這是公開 repo：只寫日期與通用名稱，不寫活動的內部名稱。
+ */
+export const COMPANY_DAYS_OFF: readonly Holiday[] = [{ date: '2027-02-11', name: '公司活動日' }]

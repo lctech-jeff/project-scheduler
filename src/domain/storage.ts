@@ -1,5 +1,5 @@
 import { isValidDate } from './calendar'
-import { TAIWAN_HOLIDAYS } from './holidays'
+import { COMPANY_DAYS_OFF, TAIWAN_HOLIDAYS } from './holidays'
 import { ROLES, type Capacity, type DependencyMode, type Holiday, type WorkModule, type WorkWeek } from './types'
 
 /** 畫面上所有可調整的設定；排程結果每次由這些資料重新計算，不另外儲存 */
@@ -34,13 +34,18 @@ function defaultStartDate(today: string): string {
   return `${today.slice(0, 8)}01`
 }
 
+/** 預設排除日：國定假日加上公司共同的休假日 */
+function defaultHolidays(): Holiday[] {
+  return structuredClone([...TAIWAN_HOLIDAYS, ...COMPANY_DAYS_OFF]).toSorted((a, b) => a.date.localeCompare(b.date))
+}
+
 export function createDefaultState(today: string): SchedulerState {
   return {
     startDate: defaultStartDate(today),
     workWeek: 'five',
     capacity: { ...DEFAULT_CAPACITY },
     mode: 'fast_track',
-    holidays: structuredClone([...TAIWAN_HOLIDAYS]),
+    holidays: defaultHolidays(),
     modules: cloneSampleModules(),
   }
 }
@@ -65,7 +70,7 @@ function restoreCapacity(value: unknown): Capacity {
 }
 
 function restoreHolidays(value: unknown): Holiday[] {
-  if (!Array.isArray(value)) return structuredClone([...TAIWAN_HOLIDAYS])
+  if (!Array.isArray(value)) return defaultHolidays()
   const byDate = new Map<string, Holiday>()
   for (const item of value) {
     if (isRecord(item) && typeof item.date === 'string' && isValidDate(item.date) && typeof item.name === 'string') {
