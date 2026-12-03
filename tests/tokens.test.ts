@@ -34,6 +34,8 @@ const TEXT_PAIRS: [string, string][] = [
   ['ink', 'canvas'],
   ['ink-mid', 'surface'],
   ['ink-soft', 'surface'],
+  ['ink-soft', 'sunken-strong'],
+  ['on-primary', 'ink-soft'],
   ['muted', 'surface'],
   ['muted', 'sunken'],
   ['on-chrome', 'chrome'],
