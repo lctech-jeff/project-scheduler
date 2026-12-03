@@ -1,0 +1,11 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["unicorn", "typescript", "oxc", "vue", "vitest"],
+  "categories": {
+    "correctness": "error",
+    "suspicious": "warn",
+    "perf": "warn"
+  },
+  // oxlint 不會自動略過 node_modules：沒列的話會掃進 pnpm 的所有檔案
+  "ignorePatterns": ["dist/**", "node_modules/**"]
+}

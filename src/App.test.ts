@@ -1,0 +1,201 @@
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/vue'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it } from 'vitest'
+import App from './App.vue'
+import { STORAGE_KEY } from './domain/storage'
+
+const TODAY = '2026-12-03' // 週四
+
+afterEach(cleanup)
+
+function memoryStorage() {
+  const data = new Map<string, string>()
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+  }
+}
+
+type FakeStorage = ReturnType<typeof memoryStorage>
+
+function renderApp(storage: Pick<Storage, 'getItem' | 'setItem'> = memoryStorage()) {
+  const user = userEvent.setup()
+  const utils = render(App, { props: { storage, today: TODAY } })
+  return { user, storage, ...utils }
+}
+
+function moduleList() {
+  return screen.getByRole('list', { name: '模組清單' })
+}
+
+function moduleNames() {
+  return within(moduleList())
+    .queryAllByRole('listitem')
+    .map(item => item.getAttribute('aria-label'))
+}
+
+function savedState(storage: FakeStorage) {
+  return JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null')
+}
+
+describe('第一次開啟', () => {
+  it('顯示三個範例工作項目、算出排程，並存進 localStorage', () => {
+    const { storage } = renderApp()
+
+    expect(moduleNames()).toEqual(['權限 API 重構', '會員中心改版', '活動報名頁'])
+    expect(within(screen.getByRole('group', { name: '預估總工作天' })).getByText('21')).toBeTruthy()
+    expect(savedState(storage as FakeStorage).modules).toHaveLength(3)
+  })
+})
+
+describe('localStorage 儲存當下結果', () => {
+  it('修改後重新開啟，還原成修改後的設定與工時', async () => {
+    const storage = memoryStorage()
+    const first = renderApp(storage)
+    const feInput = screen.getByRole('spinbutton', { name: '會員中心改版 的前端天數' })
+    await first.user.clear(feInput)
+    await first.user.type(feInput, '12')
+    await fireEvent.update(screen.getByLabelText('專案起始日'), '2027-01-04')
+    await first.user.selectOptions(screen.getByRole('combobox', { name: '跨模組阻擋解除時機' }), 'strict')
+    first.unmount()
+
+    renderApp(storage)
+
+    expect((screen.getByRole('spinbutton', { name: '會員中心改版 的前端天數' }) as HTMLInputElement).value).toBe('12')
+    expect((screen.getByLabelText('專案起始日') as HTMLInputElement).value).toBe('2027-01-04')
+    expect((screen.getByRole('combobox', { name: '跨模組阻擋解除時機' }) as HTMLSelectElement).value).toBe('strict')
+    expect(screen.getByText('已還原上次儲存的排程')).toBeTruthy()
+  })
+
+  it('瀏覽器擋住儲存時提示重新整理後設定會消失', () => {
+    renderApp({
+      getItem: () => {
+        throw new DOMException('blocked', 'SecurityError')
+      },
+      setItem: () => {
+        throw new DOMException('blocked', 'SecurityError')
+      },
+    })
+
+    expect(screen.getByText(/這個瀏覽器不允許儲存資料/)).toBeTruthy()
+    expect(moduleNames()).toHaveLength(3)
+  })
+})
+
+describe('新增工作項目', () => {
+  it('填好名稱、工時與前置阻擋後加入清單與日程表', async () => {
+    const { user } = renderApp()
+    const form = screen.getByRole('form', { name: '新增工作項目' })
+
+    await user.type(within(form).getByLabelText('名稱'), '付款流程')
+    await user.click(within(form).getByRole('checkbox', { name: '活動報名頁' }))
+    await user.click(within(form).getByRole('button', { name: '加入排程' }))
+
+    expect(moduleNames()).toContain('付款流程')
+    const row = screen.getByRole('row', { name: /^付款流程/ })
+    expect(within(row).getByText('活動報名頁')).toBeTruthy()
+  })
+
+  it('名稱重複時顯示錯誤，不加入清單', async () => {
+    const { user } = renderApp()
+    const form = screen.getByRole('form', { name: '新增工作項目' })
+
+    await user.type(within(form).getByLabelText('名稱'), '活動報名頁')
+    await user.click(within(form).getByRole('button', { name: '加入排程' }))
+
+    expect(within(form).getByRole('alert').textContent).toContain('已有同名的工作項目')
+    expect(moduleNames()).toHaveLength(3)
+  })
+})
+
+describe('前置阻擋', () => {
+  it('會形成循環的阻擋會被拒絕並說明原因', async () => {
+    const { user } = renderApp()
+    const item = within(moduleList()).getByRole('listitem', { name: '權限 API 重構' })
+
+    // 會員中心改版 已經被 權限 API 重構 阻擋，反過來設定會形成循環
+    await user.selectOptions(
+      within(item).getByRole('combobox', { name: '新增 權限 API 重構 的前置阻擋' }),
+      '會員中心改版',
+    )
+
+    expect(within(item).getByRole('alert').textContent).toContain('循環')
+    expect(within(item).queryByRole('button', { name: '移除前置阻擋 會員中心改版' })).toBeNull()
+  })
+})
+
+describe('CSV 匯入', () => {
+  it('匯入成功時取代整份清單；格式有誤時顯示錯誤並保留原清單', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '匯入 CSV' }))
+    const textarea = screen.getByLabelText('CSV 內容')
+
+    await fireEvent.update(textarea, 'A,1,1,1,1,\nA,2,2,2,2,')
+    await user.click(screen.getByRole('button', { name: '匯入並取代清單' }))
+    expect(screen.getByRole('alert').textContent).toContain('模組名稱重複：A')
+    expect(moduleNames()).toHaveLength(3)
+
+    await fireEvent.update(textarea, '模組名稱,設計(天),後端(天),前端(天),QA(天),前置阻擋\nA,1,1,1,1,\nB,1,1,1,1,A')
+    await user.click(screen.getByRole('button', { name: '匯入並取代清單' }))
+    expect(moduleNames()).toEqual(['A', 'B'])
+  })
+})
+
+describe('會覆蓋資料的操作要先確認', () => {
+  it('清空全部：按取消不動，按清空才清掉', async () => {
+    const { user } = renderApp()
+
+    await user.click(screen.getByRole('button', { name: '清空全部' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '取消' }))
+    expect(moduleNames()).toHaveLength(3)
+
+    await user.click(screen.getByRole('button', { name: '清空全部' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '清空' }))
+    expect(moduleNames()).toEqual([])
+  })
+})
+
+describe('甘特圖與日程表', () => {
+  it('關鍵路徑上的工作標示為關鍵路徑，有浮時的模組標示為一般路徑', () => {
+    renderApp()
+
+    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/01 ~ 12/08 (6d)，關鍵路徑' })).toBeTruthy()
+    const relaxed = screen.getAllByRole('img', { name: /^活動報名頁 / })
+    expect(relaxed.length).toBeGreaterThan(0)
+    expect(relaxed.every(bar => !bar.getAttribute('aria-label')!.includes('關鍵路徑'))).toBe(true)
+    expect(within(screen.getByRole('row', { name: /^活動報名頁/ })).getByText('一般路徑')).toBeTruthy()
+  })
+
+  it('新增排除日後，排在那天的工作往後順延', async () => {
+    const { user } = renderApp()
+
+    await fireEvent.update(screen.getByLabelText('排除日期'), TODAY)
+    await user.click(screen.getByRole('button', { name: '新增排除日' }))
+
+    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/01 ~ 12/09 (6d)，關鍵路徑' })).toBeTruthy()
+  })
+
+  it('複製日程表 CSV 到剪貼簿並顯示已複製', async () => {
+    const { user } = renderApp()
+
+    await user.click(screen.getByRole('button', { name: '複製日程 CSV' }))
+
+    expect(await navigator.clipboard.readText()).toMatch(/^模組名稱,前置阻擋,設計時程/)
+    expect(await screen.findByText('已複製')).toBeTruthy()
+  })
+})
+
+describe('版面', () => {
+  it('頁首顯示總工作天與完工日，排程結果排在輸入區前面', () => {
+    renderApp()
+
+    const banner = screen.getByRole('banner')
+    expect(within(within(banner).getByRole('group', { name: '預估總工作天' })).getByText('21')).toBeTruthy()
+    expect(within(within(banner).getByRole('group', { name: '預計完工日' })).getByText('2026-12-30')).toBeTruthy()
+    const gantt = screen.getByRole('heading', { name: '排程甘特圖' })
+    const settings = screen.getByRole('heading', { name: '排程設定' })
+    expect(gantt.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+})

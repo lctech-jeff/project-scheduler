@@ -1,38 +1,16 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="zh-Hant-TW">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Project Scheduler</title>
-    <style>
-      :root {
-        color-scheme: light dark;
-        font-family: system-ui, -apple-system, "PingFang TC", "Noto Sans TC", sans-serif;
-      }
-      body {
-        margin: 0;
-        min-height: 100dvh;
-        display: grid;
-        place-items: center;
-      }
-      main {
-        text-align: center;
-        padding: 2rem;
-      }
-      h1 {
-        margin: 0 0 0.5rem;
-        font-size: clamp(2rem, 6vw, 3rem);
-      }
-      p {
-        margin: 0;
-        opacity: 0.7;
-      }
-    </style>
+    <meta
+      name="description"
+      content="開發工作排程器：設計、後端、前端、QA 四階段排程，依人力上限與前置阻擋自動算出甘特圖與關鍵路徑。"
+    />
+    <title>開發工作排程器</title>
   </head>
   <body>
-    <main>
-      <h1>Project Scheduler</h1>
-      <p>網站建置中</p>
-    </main>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
   </body>
 </html>
