@@ -79,13 +79,17 @@ const rows = computed(() =>
 )
 </script>
 
+<!--
+  時刻表式甘特圖：表頭是深藍的工作天列，每段工作畫成一條兩端有站點的路線，
+  文字標在路線上方；關鍵路徑在路線外圍加紅框。
+-->
 <template>
   <div v-if="totalDays === 0" class="text-muted py-12 text-center text-xs">新增工作項目後會在這裡畫出甘特圖</div>
-  <div v-else class="gantt rounded-inset border-line bg-sunken/50 overflow-x-auto border">
+  <div v-else class="border-line bg-surface overflow-x-auto border">
     <div :style="{ minWidth: `${LABEL_WIDTH + totalDays * dayWidth}px` }">
-      <div class="gantt-head border-line bg-sunken-strong sticky top-0 z-20 flex border-b">
+      <div class="border-chrome-line bg-chrome text-on-chrome sticky top-0 z-20 flex border-b">
         <div
-          class="gantt-head-label border-line bg-sunken-strong text-ink-mid sticky left-0 z-30 flex shrink-0 items-center border-r px-3 py-2 text-xs font-bold"
+          class="border-chrome-line bg-chrome sticky left-0 z-30 flex shrink-0 items-center border-r px-3 py-2 text-xs font-bold"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
           工作項目／工作天
@@ -94,13 +98,13 @@ const rows = computed(() =>
           <div
             v-for="day in days"
             :key="day.index"
-            class="gantt-day border-line shrink-0 border-r py-1.5 text-center select-none"
-            :class="{ 'border-l-line-strong bg-primary-soft/60 border-l-2': day.newWeek && day.index > 0 }"
+            class="border-chrome-line shrink-0 border-r py-1.5 text-center select-none"
+            :class="{ 'border-l-chrome-muted bg-chrome-raised border-l-2': day.newWeek && day.index > 0 }"
             :style="{ width: `${dayWidth}px` }"
             :title="`第 ${day.index + 1} 個工作天（${day.date}）`"
           >
-            <div class="text-ink-soft text-[10px] leading-tight font-bold">D{{ day.index + 1 }}</div>
-            <div class="text-muted mt-0.5 text-[9px] leading-tight">{{ day.label }}</div>
+            <div class="text-[10px] leading-tight font-bold">D{{ day.index + 1 }}</div>
+            <div class="text-chrome-muted mt-0.5 text-[9px] leading-tight">{{ day.label }}</div>
           </div>
         </div>
       </div>
@@ -108,11 +112,11 @@ const rows = computed(() =>
       <div
         v-for="row in rows"
         :key="row.id"
-        class="gantt-row border-line/80 hover:bg-sunken-strong/60 flex border-b transition"
+        class="border-line/80 hover:bg-sunken flex border-b transition"
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="gantt-label border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
+          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
           <span
@@ -133,10 +137,7 @@ const rows = computed(() =>
             role="img"
             :aria-label="bar.label"
             :title="bar.label"
-            class="gantt-bar rounded-bar text-on-bar absolute flex items-center justify-center overflow-hidden bg-(--bar) px-1 text-[10px] font-semibold whitespace-nowrap shadow-sm transition hover:brightness-110"
-            :class="{ 'ring-critical ring-offset-surface ring-2 ring-offset-1': bar.critical }"
-            :data-role="bar.role"
-            :data-critical="bar.critical || undefined"
+            class="absolute pl-2 text-[11px] leading-[11px] font-semibold whitespace-nowrap text-(--bar-ink)"
             :style="{
               left: `${bar.left}px`,
               width: `${bar.width}px`,
@@ -147,6 +148,19 @@ const rows = computed(() =>
             }"
           >
             {{ bar.text }}
+            <span
+              class="absolute inset-x-[5px] bottom-0.5 h-1.5 rounded-full bg-(--bar)"
+              :class="{ 'ring-critical ring-offset-surface ring-[1.5px] ring-offset-2': bar.critical }"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="bg-surface absolute -bottom-px left-0 size-3 rounded-full border-3 border-(--bar)"
+              aria-hidden="true"
+            ></span>
+            <span
+              class="bg-surface absolute right-0 -bottom-px size-3 rounded-full border-3 border-(--bar)"
+              aria-hidden="true"
+            ></span>
           </div>
         </div>
       </div>

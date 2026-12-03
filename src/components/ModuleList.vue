@@ -57,10 +57,10 @@ function runImport() {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="module-panel card">
+  <section :aria-labelledby="headingId" class="card">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 :id="headingId" class="card-title mb-0">
-        <span class="title-mark bg-caution h-5 w-1.5 rounded-full" aria-hidden="true"></span>
+        <span class="bg-caution size-2.5 rounded-xs" aria-hidden="true"></span>
         模組清單（{{ scheduler.state.modules.length }}）
       </h2>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -108,12 +108,12 @@ function runImport() {
     >
       尚未新增任何工作項目
     </p>
-    <ul aria-label="模組清單" class="module-list max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
+    <ul aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
       <li
         v-for="m in scheduler.state.modules"
         :key="m.id"
         :aria-label="m.name"
-        class="module-item rounded-inset border-line bg-sunken hover:bg-sunken-strong/80 border p-3 transition"
+        class="rounded-inset border-line bg-sunken hover:bg-sunken-strong/80 border p-3 transition"
       >
         <div class="flex items-start justify-between gap-2">
           <p class="text-ink min-w-0 truncate text-sm font-bold" :title="m.name">{{ m.name }}</p>

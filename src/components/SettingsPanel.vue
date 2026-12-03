@@ -19,9 +19,9 @@ function onStartDate(event: Event) {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="settings-panel card">
+  <section :aria-labelledby="headingId" class="card">
     <h2 :id="headingId" class="card-title">
-      <span class="title-mark bg-primary-bright h-5 w-1.5 rounded-full" aria-hidden="true"></span>
+      <span class="bg-primary-bright size-2.5 rounded-xs" aria-hidden="true"></span>
       排程設定
     </h2>
 

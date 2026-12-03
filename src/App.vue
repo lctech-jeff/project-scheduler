@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, provide, ref, useId, type Component } from 'vue'
+import { computed, provide, ref, useId } from 'vue'
 import AppLayout from './components/AppLayout.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import CopyButton from './components/CopyButton.vue'
@@ -16,8 +16,6 @@ import { ROLES } from './domain/types'
 const props = defineProps<{
   storage?: StorageLike
   today: string
-  /** 只給視覺原型切換版面用，正式頁面一律是 AppLayout */
-  layout?: Component
 }>()
 
 const scheduler = createScheduler(props.storage, props.today)
@@ -51,7 +49,7 @@ const kpi = computed(() => {
 </script>
 
 <template>
-  <component :is="props.layout ?? AppLayout">
+  <AppLayout>
     <template #actions>
       <button type="button" class="btn btn-chrome" @click="sampleDialog?.open()">載入範例專案</button>
       <button type="button" class="btn btn-chrome-danger" @click="clearDialog?.open()">清空全部</button>
@@ -91,25 +89,24 @@ const kpi = computed(() => {
     <template #kpi><KpiCards v-bind="kpi" /></template>
 
     <template #gantt>
-      <section :aria-labelledby="ganttHeadingId" class="gantt-panel card">
+      <section :aria-labelledby="ganttHeadingId" class="card">
         <div class="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
           <div>
-            <h2 :id="ganttHeadingId" class="font-display text-ink text-base font-bold">排程甘特圖</h2>
-            <p class="gantt-hint text-muted text-xs">以工作天為單位；紅框是關鍵路徑上的工作，延誤會直接推遲完工日</p>
+            <h2 :id="ganttHeadingId" class="text-ink text-base font-bold">排程甘特圖</h2>
+            <p class="text-muted text-xs">以工作天為單位；紅框是關鍵路徑上的工作，延誤會直接推遲完工日</p>
           </div>
-          <ul class="legend flex flex-wrap items-center gap-3 text-xs font-medium" aria-label="圖例">
+          <ul class="flex flex-wrap items-center gap-3 text-xs font-medium" aria-label="圖例">
             <li v-for="role in ROLES" :key="role" class="flex items-center gap-1.5">
               <span
-                class="legend-swatch inline-block size-3 rounded-sm"
+                class="inline-block h-1.5 w-[18px] rounded-full"
                 :class="ROLE_STYLES[role].bar"
-                :data-role="role"
                 aria-hidden="true"
               ></span
               >{{ STAGE_LABELS[role] }}
             </li>
             <li class="flex items-center gap-1.5">
               <span
-                class="legend-swatch legend-critical ring-critical inline-block size-3 rounded-sm ring-2"
+                class="bg-ink-soft ring-critical ring-offset-surface inline-block h-1.5 w-[18px] rounded-full ring-[1.5px] ring-offset-2"
                 aria-hidden="true"
               ></span
               >關鍵路徑
@@ -126,9 +123,9 @@ const kpi = computed(() => {
     </template>
 
     <template #table>
-      <section :aria-labelledby="tableHeadingId" class="table-panel card">
+      <section :aria-labelledby="tableHeadingId" class="card">
         <div class="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
-          <h2 :id="tableHeadingId" class="font-display text-ink text-base font-bold">各模組詳細日程表</h2>
+          <h2 :id="tableHeadingId" class="text-ink text-base font-bold">各模組詳細日程表</h2>
           <CopyButton label="複製日程 CSV" :get-text="scheduler.scheduleCsv" />
         </div>
         <ScheduleTable
@@ -139,7 +136,7 @@ const kpi = computed(() => {
         />
       </section>
     </template>
-  </component>
+  </AppLayout>
 
   <ConfirmDialog
     ref="clearDialog"

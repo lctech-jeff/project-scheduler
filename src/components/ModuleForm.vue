@@ -24,9 +24,9 @@ function submit() {
 </script>
 
 <template>
-  <section class="module-form card">
+  <section class="card">
     <h2 :id="headingId" class="card-title">
-      <span class="title-mark bg-positive h-5 w-1.5 rounded-full" aria-hidden="true"></span>
+      <span class="bg-positive size-2.5 rounded-xs" aria-hidden="true"></span>
       新增工作項目
     </h2>
 

@@ -5,87 +5,85 @@
  * 換風格時改這裡的值。不能加 inline：執行時覆寫這些變數才會生效。
  */
 @theme {
-  --font-sans: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
-  --font-display: var(--font-sans);
+  /* 數字與英文用 Barlow 窄體（自帶字型檔，見 main.ts），中文用系統字型 */
+  --font-sans:
+    'Barlow Semi Condensed', system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
 
   /* 底色、文字與框線 */
-  --color-canvas: var(--color-slate-50);
-  --color-surface: var(--color-white);
-  --color-sunken: var(--color-slate-50);
-  --color-sunken-strong: var(--color-slate-100);
-  --color-ink-strong: var(--color-slate-900);
-  --color-ink: var(--color-slate-800);
-  --color-ink-mid: var(--color-slate-700);
-  --color-ink-soft: var(--color-slate-600);
-  --color-muted: var(--color-slate-500);
-  --color-line-soft: var(--color-slate-100);
-  --color-line: var(--color-slate-200);
-  --color-line-strong: var(--color-slate-300);
+  --color-canvas: #e8ecf0;
+  --color-surface: #ffffff;
+  --color-sunken: #f3f5f8;
+  --color-sunken-strong: #e4e9ef;
+  --color-ink-strong: #0b2545;
+  --color-ink: #13263f;
+  --color-ink-mid: #2c3e55;
+  --color-ink-soft: #4a5a70;
+  --color-muted: #5f6f84;
+  --color-line-soft: #edf0f4;
+  --color-line: #d3dae3;
+  --color-line-strong: #a9b6c5;
 
   /* 主要操作 */
-  --color-primary: var(--color-indigo-600);
-  --color-primary-strong: var(--color-indigo-700);
-  --color-primary-bright: var(--color-indigo-500);
-  --color-primary-soft: var(--color-indigo-50);
-  --color-on-primary: var(--color-white);
+  --color-primary: #0b2545;
+  --color-primary-strong: #06172e;
+  --color-primary-bright: #1f6fb2;
+  --color-primary-soft: #e4edf7;
+  --color-on-primary: #ffffff;
 
   /* 關鍵路徑與錯誤 */
-  --color-critical: var(--color-rose-500);
-  --color-critical-ink: var(--color-rose-700);
-  --color-critical-soft: var(--color-rose-50);
-  --color-critical-line: var(--color-rose-300);
-  --color-danger: var(--color-rose-600);
-  --color-danger-strong: var(--color-rose-700);
+  --color-critical: #d62839;
+  --color-critical-ink: #a51c2b;
+  --color-critical-soft: #fde8ea;
+  --color-critical-line: #f2b8bf;
+  --color-danger: #c81e32;
+  --color-danger-strong: #a51c2b;
 
   /* 國定假日與排除日 */
-  --color-holiday: var(--color-rose-600);
-  --color-holiday-strong: var(--color-rose-700);
-  --color-holiday-ink: var(--color-rose-800);
-  --color-holiday-soft: var(--color-rose-50);
-  --color-holiday-line: var(--color-rose-200);
+  --color-holiday: #c81e32;
+  --color-holiday-strong: #a51c2b;
+  --color-holiday-ink: #9a1b2a;
+  --color-holiday-soft: #fdf0f1;
+  --color-holiday-line: #f2c4c9;
 
   /* 前置阻擋、匯入與提醒 */
-  --color-caution: var(--color-amber-500);
-  --color-caution-strong: var(--color-amber-600);
-  --color-caution-ink: var(--color-amber-900);
-  --color-caution-soft: var(--color-amber-50);
-  --color-caution-line: var(--color-amber-200);
+  --color-caution: #b85c00;
+  --color-caution-strong: #a35200;
+  --color-caution-ink: #6b3500;
+  --color-caution-soft: #fff3e3;
+  --color-caution-line: #f2cd9e;
 
-  --color-positive: var(--color-emerald-600);
+  --color-positive: #00785a;
 
-  /* 頁首 */
-  --color-chrome: var(--color-slate-900);
-  --color-chrome-raised: var(--color-slate-800);
-  --color-chrome-line: var(--color-slate-700);
-  --color-on-chrome: var(--color-white);
-  --color-chrome-muted: var(--color-slate-400);
+  /* 頁首：站牌深藍 */
+  --color-chrome: #0b2545;
+  --color-chrome-raised: #163a63;
+  --color-chrome-line: #2e5480;
+  --color-on-chrome: #ffffff;
+  --color-chrome-muted: #a3b6cc;
 
-  /* 四個角色：長條、文字、淺底、框線 */
-  --color-design: var(--color-sky-500);
-  --color-design-ink: var(--color-sky-700);
-  --color-design-soft: var(--color-sky-50);
-  --color-design-line: var(--color-sky-200);
-  --color-be: var(--color-indigo-600);
-  --color-be-ink: var(--color-indigo-700);
-  --color-be-soft: var(--color-indigo-50);
-  --color-be-line: var(--color-indigo-200);
-  --color-fe: var(--color-violet-500);
-  --color-fe-ink: var(--color-violet-700);
-  --color-fe-soft: var(--color-violet-50);
-  --color-fe-line: var(--color-violet-200);
-  --color-qa: var(--color-emerald-500);
-  --color-qa-ink: var(--color-emerald-700);
-  --color-qa-soft: var(--color-emerald-50);
-  --color-qa-line: var(--color-emerald-200);
-  --color-on-bar: var(--color-white);
+  /* 四個角色是四條路線色：路線、文字、淺底、框線 */
+  --color-design: #e8a200;
+  --color-design-ink: #7a5200;
+  --color-design-soft: #fff5d6;
+  --color-design-line: #f1d27c;
+  --color-be: #0067b1;
+  --color-be-ink: #00508a;
+  --color-be-soft: #e3f0fa;
+  --color-be-line: #a9cdeb;
+  --color-fe: #009a4e;
+  --color-fe-ink: #00703a;
+  --color-fe-soft: #e2f5ea;
+  --color-fe-line: #a3dab9;
+  --color-qa: #7b3fa0;
+  --color-qa-ink: #5e2d7d;
+  --color-qa-soft: #f1e8f7;
+  --color-qa-line: #cfb4e0;
 
-  --color-backdrop: rgb(15 23 42 / 0.45);
+  --color-backdrop: rgb(11 37 69 / 0.5);
 
-  --radius-panel: var(--radius-2xl);
-  --radius-inset: var(--radius-xl);
-  --radius-control: var(--radius-lg);
-  --radius-bar: var(--radius-md);
-  --shadow-panel: var(--shadow-sm);
+  --radius-panel: 6px;
+  --radius-inset: 4px;
+  --radius-control: 4px;
 }
 
 @layer base {
@@ -94,7 +92,7 @@
   }
 
   body {
-    @apply bg-canvas text-ink font-sans antialiased;
+    @apply bg-canvas text-ink font-sans tabular-nums antialiased;
   }
 
   button:not(:disabled) {
@@ -104,11 +102,11 @@
 
 @layer components {
   .card {
-    @apply rounded-panel border-line bg-surface shadow-panel border p-5;
+    @apply rounded-panel border-line bg-surface border p-5;
   }
 
   .card-title {
-    @apply font-display text-ink mb-4 flex items-center gap-2 text-base font-bold;
+    @apply text-ink mb-4 flex items-center gap-2 text-base font-bold;
   }
 
   .field-label {
