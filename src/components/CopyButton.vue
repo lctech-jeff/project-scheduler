@@ -28,7 +28,7 @@ onBeforeUnmount(() => clearTimeout(timer))
     <!-- 狀態文字放在按鈕外面，螢幕閱讀器才會讀出 -->
     <span
       role="status"
-      class="text-xs font-medium text-emerald-700 transition-opacity"
+      class="text-positive text-xs font-medium transition-opacity"
       :class="message ? 'opacity-100' : 'opacity-0'"
     >
       {{ message }}

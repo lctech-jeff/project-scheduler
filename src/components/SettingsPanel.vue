@@ -19,9 +19,9 @@ function onStartDate(event: Event) {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="card">
+  <section :aria-labelledby="headingId" class="settings-panel card">
     <h2 :id="headingId" class="card-title">
-      <span class="h-5 w-1.5 rounded-full bg-indigo-500" aria-hidden="true"></span>
+      <span class="title-mark bg-primary-bright h-5 w-1.5 rounded-full" aria-hidden="true"></span>
       排程設定
     </h2>
 
@@ -51,7 +51,7 @@ function onStartDate(event: Event) {
     <fieldset class="mb-4">
       <legend class="field-label">各角色同時處理上限（人）</legend>
       <div class="grid grid-cols-4 gap-2">
-        <div v-for="role in ROLES" :key="role" class="rounded-xl border p-2" :class="ROLE_STYLES[role].chip">
+        <div v-for="role in ROLES" :key="role" class="rounded-inset border p-2" :class="ROLE_STYLES[role].chip">
           <label :for="capacityIds[role]" class="mb-1 block text-center text-xs font-semibold">
             <span aria-hidden="true">{{ ROLE_STYLES[role].icon }}</span>
             {{ role === 'qa' ? 'QA' : STAGE_LABELS[role] }}
@@ -74,7 +74,7 @@ function onStartDate(event: Event) {
         <option value="fast_track">重疊式開發（同階段接力）</option>
         <option value="strict">嚴格瀑布流（等前置驗收完成）</option>
       </select>
-      <p class="mt-1.5 text-[11px] leading-relaxed text-slate-500">
+      <p class="text-muted mt-1.5 text-[11px] leading-relaxed">
         <template v-if="scheduler.state.mode === 'fast_track'">
           前置模組的設計完成，下游設計就能開始；後端、前端、驗收也各自等前置模組的同一階段。
         </template>

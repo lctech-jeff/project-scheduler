@@ -57,10 +57,10 @@ function runImport() {
 </script>
 
 <template>
-  <section :aria-labelledby="headingId" class="card">
+  <section :aria-labelledby="headingId" class="module-panel card">
     <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
       <h2 :id="headingId" class="card-title mb-0">
-        <span class="h-5 w-1.5 rounded-full bg-amber-500" aria-hidden="true"></span>
+        <span class="title-mark bg-caution h-5 w-1.5 rounded-full" aria-hidden="true"></span>
         模組清單（{{ scheduler.state.modules.length }}）
       </h2>
       <div class="flex flex-wrap items-center gap-1.5">
@@ -80,46 +80,46 @@ function runImport() {
     <div
       v-show="importOpen"
       :id="importPanelId"
-      class="mb-3 space-y-2 rounded-xl border border-amber-200 bg-amber-50/60 p-3"
+      class="rounded-inset border-caution-line bg-caution-soft/60 mb-3 space-y-2 border p-3"
     >
-      <label :for="csvId" class="block text-[11px] font-semibold text-amber-900">CSV 內容</label>
-      <p class="text-[11px] text-amber-900/80">
+      <label :for="csvId" class="text-caution-ink block text-[11px] font-semibold">CSV 內容</label>
+      <p class="text-caution-ink/80 text-[11px]">
         可直接貼上 Google Sheets
         複製的表格。欄位依序：名稱、設計、後端、前端、QA（天）、前置阻擋（填名稱，多項用分號分隔）。
       </p>
       <textarea :id="csvId" v-model="csvText" rows="4" class="field w-full font-mono text-xs"></textarea>
-      <p v-if="importError" role="alert" class="text-xs font-medium text-rose-700">{{ importError }}</p>
+      <p v-if="importError" role="alert" class="text-critical-ink text-xs font-medium">{{ importError }}</p>
       <div class="flex justify-end gap-1.5">
         <button type="button" class="btn btn-secondary" @click="toggleImport">取消</button>
-        <button type="button" class="btn btn-amber" @click="runImport">匯入並取代清單</button>
+        <button type="button" class="btn btn-caution" @click="runImport">匯入並取代清單</button>
       </div>
     </div>
 
-    <div role="status" class="text-xs text-slate-600">
+    <div role="status" class="text-ink-soft text-xs">
       <p v-if="importNotice" class="mb-1">{{ importNotice }}</p>
-      <ul v-if="importWarnings.length" class="mb-2 list-disc space-y-0.5 pl-4 text-amber-800">
+      <ul v-if="importWarnings.length" class="text-caution-ink mb-2 list-disc space-y-0.5 pl-4">
         <li v-for="warning in importWarnings" :key="warning">{{ warning }}</li>
       </ul>
     </div>
 
     <p
       v-if="scheduler.state.modules.length === 0"
-      class="rounded-xl border border-dashed border-slate-300 py-6 text-center text-xs text-slate-500"
+      class="rounded-inset border-line-strong text-muted border border-dashed py-6 text-center text-xs"
     >
       尚未新增任何工作項目
     </p>
-    <ul aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
+    <ul aria-label="模組清單" class="module-list max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
       <li
         v-for="m in scheduler.state.modules"
         :key="m.id"
         :aria-label="m.name"
-        class="rounded-xl border border-slate-200 bg-slate-50 p-3 transition hover:bg-slate-100/80"
+        class="module-item rounded-inset border-line bg-sunken hover:bg-sunken-strong/80 border p-3 transition"
       >
         <div class="flex items-start justify-between gap-2">
-          <p class="min-w-0 truncate text-sm font-bold text-slate-800" :title="m.name">{{ m.name }}</p>
+          <p class="text-ink min-w-0 truncate text-sm font-bold" :title="m.name">{{ m.name }}</p>
           <button
             type="button"
-            class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600"
+            class="rounded-control text-muted hover:bg-critical-soft hover:text-critical-ink grid size-7 shrink-0 place-items-center"
             :aria-label="`刪除 ${m.name}`"
             @click="scheduler.removeModule(m.id)"
           >
@@ -154,22 +154,22 @@ function runImport() {
               :min="0"
               :max="MAX_DAYS"
               :aria-label="`${m.name} 的${DAY_NAMES[role]}天數`"
-              class="w-10 rounded border border-current/20 bg-white py-0.5 text-center text-xs font-semibold"
+              class="bg-surface w-10 rounded border border-current/20 py-0.5 text-center text-xs font-semibold"
               @update:model-value="scheduler.setDuration(m.id, role, $event)"
             />
           </label>
         </div>
 
-        <div class="mt-2 flex flex-wrap items-center gap-1 border-t border-slate-200/70 pt-1.5">
+        <div class="border-line/70 mt-2 flex flex-wrap items-center gap-1 border-t pt-1.5">
           <span
             v-for="blockerId in m.blockers"
             :key="blockerId"
-            class="inline-flex items-center gap-1 rounded border border-amber-200 bg-amber-50 py-0.5 pr-0.5 pl-1.5 text-[11px] text-amber-900"
+            class="border-caution-line bg-caution-soft text-caution-ink inline-flex items-center gap-1 rounded border py-0.5 pr-0.5 pl-1.5 text-[11px]"
           >
             <span><span aria-hidden="true">🔒</span> {{ scheduler.nameOf(blockerId) }}</span>
             <button
               type="button"
-              class="grid size-5 place-items-center rounded text-amber-600 hover:bg-amber-100 hover:text-amber-900"
+              class="text-caution-strong hover:bg-caution-line/50 hover:text-caution-ink grid size-5 place-items-center rounded"
               :aria-label="`移除前置阻擋 ${scheduler.nameOf(blockerId)}`"
               @click="onRemoveBlocker(m, blockerId)"
             >
@@ -179,14 +179,14 @@ function runImport() {
           <select
             v-if="candidates(m).length > 0"
             :aria-label="`新增 ${m.name} 的前置阻擋`"
-            class="max-w-40 truncate rounded border border-slate-300 bg-white px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-indigo-400"
+            class="border-line-strong bg-surface text-ink-mid hover:border-primary max-w-40 truncate rounded border px-1.5 py-0.5 text-[11px]"
             @change="onAddBlocker(m, $event)"
           >
             <option value="">＋ 前置阻擋…</option>
             <option v-for="c in candidates(m)" :key="c.id" :value="c.id">{{ c.name }}</option>
           </select>
         </div>
-        <p v-if="blockerErrors[m.id]" role="alert" class="mt-1.5 text-xs font-medium text-rose-700">
+        <p v-if="blockerErrors[m.id]" role="alert" class="text-critical-ink mt-1.5 text-xs font-medium">
           {{ blockerErrors[m.id] }}
         </p>
       </li>

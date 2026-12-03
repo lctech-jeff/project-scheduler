@@ -30,8 +30,8 @@ defineExpose({ open })
 
 <template>
   <dialog ref="dialog" :aria-labelledby="titleId" class="confirm-dialog">
-    <h1 :id="titleId" class="text-base font-bold text-slate-900">{{ title }}</h1>
-    <p class="mt-2 text-sm text-slate-600">{{ message }}</p>
+    <h1 :id="titleId" class="text-ink-strong text-base font-bold">{{ title }}</h1>
+    <p class="text-ink-soft mt-2 text-sm">{{ message }}</p>
     <div class="mt-5 flex justify-end gap-2">
       <!-- 危險操作的預設焦點放在安全的選項 -->
       <button type="button" class="btn btn-secondary" autofocus @click="cancel">取消</button>

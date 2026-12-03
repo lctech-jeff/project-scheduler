@@ -24,9 +24,9 @@ function submit() {
 </script>
 
 <template>
-  <section class="card">
+  <section class="module-form card">
     <h2 :id="headingId" class="card-title">
-      <span class="h-5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true"></span>
+      <span class="title-mark bg-positive h-5 w-1.5 rounded-full" aria-hidden="true"></span>
       新增工作項目
     </h2>
 
@@ -61,24 +61,24 @@ function submit() {
       <fieldset>
         <legend class="field-label">前置阻擋（要等哪些項目）</legend>
         <div
-          class="max-h-32 space-y-1 overflow-y-auto rounded-xl border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700"
+          class="rounded-inset border-line bg-sunken text-ink-mid max-h-32 space-y-1 overflow-y-auto border p-2 text-xs"
         >
-          <p v-if="scheduler.state.modules.length === 0" class="text-slate-500 italic">目前沒有其他工作項目</p>
+          <p v-if="scheduler.state.modules.length === 0" class="text-muted italic">目前沒有其他工作項目</p>
           <label
             v-for="m in scheduler.state.modules"
             :key="m.id"
-            class="flex cursor-pointer items-center gap-2 rounded p-1 hover:bg-slate-100"
+            class="hover:bg-sunken-strong flex cursor-pointer items-center gap-2 rounded p-1"
           >
-            <input v-model="draft.blockers" type="checkbox" :value="m.id" class="accent-indigo-600" />
+            <input v-model="draft.blockers" type="checkbox" :value="m.id" class="accent-primary" />
             <span class="truncate font-medium">{{ m.name }}</span>
-            <span class="ml-auto shrink-0 text-[10px] text-slate-500" aria-hidden="true"
+            <span class="text-muted ml-auto shrink-0 text-[10px]" aria-hidden="true"
               >設{{ m.design }}／後{{ m.be }}／前{{ m.fe }}／驗{{ m.qa }}</span
             >
           </label>
         </div>
       </fieldset>
 
-      <p v-if="error" role="alert" class="text-xs font-medium text-rose-700">{{ error }}</p>
+      <p v-if="error" role="alert" class="text-critical-ink text-xs font-medium">{{ error }}</p>
 
       <button type="submit" class="btn btn-primary w-full py-2.5">加入排程</button>
     </form>

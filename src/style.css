@@ -1,12 +1,100 @@
 @import 'tailwindcss';
 
+/*
+ * 語意 token：元件只寫這些名稱（bg-surface、text-ink、rounded-panel…），不直接寫 slate、indigo 這類色名，
+ * 換風格時改這裡的值。不能加 inline：執行時覆寫這些變數才會生效。
+ */
 @theme {
   --font-sans: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+  --font-display: var(--font-sans);
+
+  /* 底色、文字與框線 */
+  --color-canvas: var(--color-slate-50);
+  --color-surface: var(--color-white);
+  --color-sunken: var(--color-slate-50);
+  --color-sunken-strong: var(--color-slate-100);
+  --color-ink-strong: var(--color-slate-900);
+  --color-ink: var(--color-slate-800);
+  --color-ink-mid: var(--color-slate-700);
+  --color-ink-soft: var(--color-slate-600);
+  --color-muted: var(--color-slate-500);
+  --color-line-soft: var(--color-slate-100);
+  --color-line: var(--color-slate-200);
+  --color-line-strong: var(--color-slate-300);
+
+  /* 主要操作 */
+  --color-primary: var(--color-indigo-600);
+  --color-primary-strong: var(--color-indigo-700);
+  --color-primary-bright: var(--color-indigo-500);
+  --color-primary-soft: var(--color-indigo-50);
+  --color-on-primary: var(--color-white);
+
+  /* 關鍵路徑與錯誤 */
+  --color-critical: var(--color-rose-500);
+  --color-critical-ink: var(--color-rose-700);
+  --color-critical-soft: var(--color-rose-50);
+  --color-critical-line: var(--color-rose-300);
+  --color-danger: var(--color-rose-600);
+  --color-danger-strong: var(--color-rose-700);
+
+  /* 國定假日與排除日 */
+  --color-holiday: var(--color-rose-600);
+  --color-holiday-strong: var(--color-rose-700);
+  --color-holiday-ink: var(--color-rose-800);
+  --color-holiday-soft: var(--color-rose-50);
+  --color-holiday-line: var(--color-rose-200);
+
+  /* 前置阻擋、匯入與提醒 */
+  --color-caution: var(--color-amber-500);
+  --color-caution-strong: var(--color-amber-600);
+  --color-caution-ink: var(--color-amber-900);
+  --color-caution-soft: var(--color-amber-50);
+  --color-caution-line: var(--color-amber-200);
+
+  --color-positive: var(--color-emerald-600);
+
+  /* 頁首 */
+  --color-chrome: var(--color-slate-900);
+  --color-chrome-raised: var(--color-slate-800);
+  --color-chrome-line: var(--color-slate-700);
+  --color-on-chrome: var(--color-white);
+  --color-chrome-muted: var(--color-slate-400);
+
+  /* 四個角色：長條、文字、淺底、框線 */
+  --color-design: var(--color-sky-500);
+  --color-design-ink: var(--color-sky-700);
+  --color-design-soft: var(--color-sky-50);
+  --color-design-line: var(--color-sky-200);
+  --color-be: var(--color-indigo-600);
+  --color-be-ink: var(--color-indigo-700);
+  --color-be-soft: var(--color-indigo-50);
+  --color-be-line: var(--color-indigo-200);
+  --color-fe: var(--color-violet-500);
+  --color-fe-ink: var(--color-violet-700);
+  --color-fe-soft: var(--color-violet-50);
+  --color-fe-line: var(--color-violet-200);
+  --color-qa: var(--color-emerald-500);
+  --color-qa-ink: var(--color-emerald-700);
+  --color-qa-soft: var(--color-emerald-50);
+  --color-qa-line: var(--color-emerald-200);
+  --color-on-bar: var(--color-white);
+
+  --color-backdrop: rgb(15 23 42 / 0.45);
+
+  --radius-panel: var(--radius-2xl);
+  --radius-inset: var(--radius-xl);
+  --radius-control: var(--radius-lg);
+  --radius-bar: var(--radius-md);
+  --shadow-panel: var(--shadow-sm);
 }
 
 @layer base {
+  html {
+    accent-color: var(--color-primary);
+  }
+
   body {
-    @apply bg-slate-50 text-slate-800 antialiased;
+    @apply bg-canvas text-ink font-sans antialiased;
   }
 
   button:not(:disabled) {
@@ -16,64 +104,64 @@
 
 @layer components {
   .card {
-    @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm;
+    @apply rounded-panel border-line bg-surface shadow-panel border p-5;
   }
 
   .card-title {
-    @apply mb-4 flex items-center gap-2 text-base font-bold text-slate-800;
+    @apply font-display text-ink mb-4 flex items-center gap-2 text-base font-bold;
   }
 
   .field-label {
-    @apply mb-1 block text-xs font-medium text-slate-600;
+    @apply text-ink-soft mb-1 block text-xs font-medium;
   }
 
   .field {
-    @apply rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/40;
+    @apply rounded-inset border-line-strong bg-surface text-ink focus:border-primary focus:ring-primary/40 border px-3 py-2 text-sm outline-none focus:ring-2;
   }
 
   .btn {
-    @apply inline-flex min-h-7 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 focus-visible:outline-none;
+    @apply rounded-control focus-visible:ring-primary focus-visible:ring-offset-surface inline-flex min-h-7 items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-offset-1 focus-visible:outline-none;
   }
 
   .btn-primary {
-    @apply bg-indigo-600 font-semibold text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800;
+    @apply bg-primary text-on-primary hover:bg-primary-strong font-semibold shadow-sm;
   }
 
   .btn-secondary {
-    @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-100;
+    @apply border-line bg-surface text-ink-mid hover:bg-sunken-strong border;
   }
 
   .btn-danger {
-    @apply bg-rose-600 font-semibold text-white hover:bg-rose-700;
+    @apply bg-danger text-on-primary hover:bg-danger-strong font-semibold;
   }
 
-  .btn-amber {
-    @apply bg-amber-600 font-semibold text-white hover:bg-amber-700;
+  .btn-caution {
+    @apply bg-caution-strong text-on-primary font-semibold hover:brightness-90;
   }
 
-  .btn-rose {
-    @apply bg-rose-600 text-white hover:bg-rose-700;
+  .btn-holiday {
+    @apply bg-holiday text-on-primary hover:bg-holiday-strong;
   }
 
-  .btn-ghost-rose {
-    @apply min-h-6 border border-rose-200 bg-white px-2 py-0.5 text-[11px] text-rose-700 hover:bg-rose-50;
+  .btn-ghost-holiday {
+    @apply border-holiday-line bg-surface text-holiday-ink hover:bg-holiday-soft min-h-6 border px-2 py-0.5 text-[11px];
   }
 
-  .btn-dark {
-    @apply border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700;
+  .btn-chrome {
+    @apply border-chrome-line bg-chrome-raised text-on-chrome/85 hover:bg-chrome-line border;
   }
 
-  .btn-dark-danger {
-    @apply border border-rose-800/60 bg-rose-950/60 text-rose-200 hover:bg-rose-900/80;
+  .btn-chrome-danger {
+    @apply border-danger/45 bg-danger/20 text-on-chrome/85 hover:bg-danger/35 border;
   }
 
   /* 甘特圖每個工作天一條垂直格線，background-size 由元件依欄寬設定 */
   .gantt-grid {
-    background-image: linear-gradient(to right, var(--color-slate-200) 1px, transparent 1px);
+    background-image: linear-gradient(to right, var(--color-line) 1px, transparent 1px);
   }
 
   .confirm-dialog {
-    @apply m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl;
+    @apply rounded-panel border-line bg-surface text-ink m-auto w-[min(26rem,calc(100vw-2rem))] border p-5 shadow-xl;
   }
 }
 
@@ -85,5 +173,5 @@ dialog:modal {
 dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
-  background: rgb(15 23 42 / 0.45);
+  background: var(--color-backdrop);
 }

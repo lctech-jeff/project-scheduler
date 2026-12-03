@@ -35,8 +35,8 @@ const rows = computed(() => {
         各模組詳細日程表
       </caption>
       <thead>
-        <tr class="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-          <th scope="col" class="rounded-tl-lg px-3 py-3 whitespace-nowrap">工作項目</th>
+        <tr class="border-line bg-sunken text-ink-soft border-b text-xs font-semibold">
+          <th scope="col" class="rounded-tl-control px-3 py-3 whitespace-nowrap">工作項目</th>
           <th scope="col" class="px-3 py-3 whitespace-nowrap">前置阻擋</th>
           <th
             v-for="role in ROLES"
@@ -48,16 +48,16 @@ const rows = computed(() => {
             <span aria-hidden="true">{{ ROLE_STYLES[role].icon }}</span> {{ STAGE_LABELS[role] }}
           </th>
           <th scope="col" class="px-3 py-3 whitespace-nowrap">總跨度</th>
-          <th scope="col" class="rounded-tr-lg px-3 py-3 text-right whitespace-nowrap">路徑</th>
+          <th scope="col" class="rounded-tr-control px-3 py-3 text-right whitespace-nowrap">路徑</th>
         </tr>
       </thead>
-      <tbody class="divide-y divide-slate-100 text-xs sm:text-sm">
+      <tbody class="divide-line-soft divide-y text-xs sm:text-sm">
         <tr v-if="rows.length === 0">
-          <td colspan="8" class="py-8 text-center text-xs text-slate-500">尚無排程資料</td>
+          <td colspan="8" class="text-muted py-8 text-center text-xs">尚無排程資料</td>
         </tr>
-        <tr v-for="row in rows" :key="row.id" class="transition hover:bg-slate-50/80">
-          <th scope="row" class="max-w-56 min-w-36 px-3 py-3 font-bold text-slate-800">{{ row.name }}</th>
-          <td class="min-w-24 px-3 py-3 text-xs text-slate-600">{{ row.blockers.join('、') || '-' }}</td>
+        <tr v-for="row in rows" :key="row.id" class="hover:bg-sunken/80 transition">
+          <th scope="row" class="text-ink max-w-56 min-w-36 px-3 py-3 font-bold">{{ row.name }}</th>
+          <td class="text-ink-soft min-w-24 px-3 py-3 text-xs">{{ row.blockers.join('、') || '-' }}</td>
           <td
             v-for="stage in row.stages"
             :key="stage.role"
@@ -66,10 +66,10 @@ const rows = computed(() => {
           >
             {{ stage.text }}
           </td>
-          <td class="px-3 py-3 text-xs whitespace-nowrap text-slate-700">
+          <td class="text-ink-mid px-3 py-3 text-xs whitespace-nowrap">
             <template v-if="row.range">
               <span class="font-semibold">{{ row.range.calendarDays }} 天</span>
-              <span class="block text-[11px] text-slate-500"
+              <span class="text-muted block text-[11px]"
                 >{{ formatMonthDay(row.range.first) }} ~ {{ formatMonthDay(row.range.last) }}</span
               >
             </template>
@@ -78,7 +78,7 @@ const rows = computed(() => {
           <td class="px-3 py-3 text-right whitespace-nowrap">
             <span
               class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              :class="row.critical ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'"
+              :class="row.critical ? 'bg-critical-soft text-critical-ink' : 'bg-sunken-strong text-ink-soft'"
             >
               {{ row.critical ? '關鍵路徑' : '一般路徑' }}
             </span>

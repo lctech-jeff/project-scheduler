@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { formatMonthDay, formatSpan } from '../domain/calendar'
 import { ROLES, type Role, type Schedule, type WorkModule } from '../domain/types'
-import { ROLE_STYLES, STAGE_LABELS } from './roleStyles'
+import { STAGE_LABELS } from './roleStyles'
 
 const props = defineProps<{
   modules: WorkModule[]
@@ -80,12 +80,12 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <div v-if="totalDays === 0" class="py-12 text-center text-xs text-slate-500">新增工作項目後會在這裡畫出甘特圖</div>
-  <div v-else class="overflow-x-auto rounded-xl border border-slate-200 bg-slate-50/50">
+  <div v-if="totalDays === 0" class="text-muted py-12 text-center text-xs">新增工作項目後會在這裡畫出甘特圖</div>
+  <div v-else class="gantt rounded-inset border-line bg-sunken/50 overflow-x-auto border">
     <div :style="{ minWidth: `${LABEL_WIDTH + totalDays * dayWidth}px` }">
-      <div class="sticky top-0 z-20 flex border-b border-slate-200 bg-slate-100">
+      <div class="gantt-head border-line bg-sunken-strong sticky top-0 z-20 flex border-b">
         <div
-          class="sticky left-0 z-30 flex shrink-0 items-center border-r border-slate-200 bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700"
+          class="gantt-head-label border-line bg-sunken-strong text-ink-mid sticky left-0 z-30 flex shrink-0 items-center border-r px-3 py-2 text-xs font-bold"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
           工作項目／工作天
@@ -94,13 +94,13 @@ const rows = computed(() =>
           <div
             v-for="day in days"
             :key="day.index"
-            class="shrink-0 border-r border-slate-200 py-1.5 text-center select-none"
-            :class="{ 'border-l-2 border-l-slate-300 bg-indigo-50/60': day.newWeek && day.index > 0 }"
+            class="gantt-day border-line shrink-0 border-r py-1.5 text-center select-none"
+            :class="{ 'border-l-line-strong bg-primary-soft/60 border-l-2': day.newWeek && day.index > 0 }"
             :style="{ width: `${dayWidth}px` }"
             :title="`第 ${day.index + 1} 個工作天（${day.date}）`"
           >
-            <div class="text-[10px] leading-tight font-bold text-slate-600">D{{ day.index + 1 }}</div>
-            <div class="mt-0.5 text-[9px] leading-tight text-slate-500">{{ day.label }}</div>
+            <div class="text-ink-soft text-[10px] leading-tight font-bold">D{{ day.index + 1 }}</div>
+            <div class="text-muted mt-0.5 text-[9px] leading-tight">{{ day.label }}</div>
           </div>
         </div>
       </div>
@@ -108,20 +108,20 @@ const rows = computed(() =>
       <div
         v-for="row in rows"
         :key="row.id"
-        class="flex border-b border-slate-200/80 transition hover:bg-slate-100/60"
+        class="gantt-row border-line/80 hover:bg-sunken-strong/60 flex border-b transition"
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r border-slate-200 bg-white/95 px-3 backdrop-blur-sm"
+          class="gantt-label border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
           <span
             class="size-2 shrink-0 rounded-full"
-            :class="row.critical ? 'bg-rose-500' : 'bg-slate-300'"
+            :class="row.critical ? 'bg-critical' : 'bg-line-strong'"
             :title="row.critical ? '關鍵路徑' : '一般路徑'"
             aria-hidden="true"
           ></span>
-          <span class="truncate text-xs font-semibold text-slate-800" :title="row.name">{{ row.name }}</span>
+          <span class="text-ink truncate text-xs font-semibold" :title="row.name">{{ row.name }}</span>
         </div>
         <div
           class="gantt-grid relative shrink-0"
@@ -133,9 +133,18 @@ const rows = computed(() =>
             role="img"
             :aria-label="bar.label"
             :title="bar.label"
-            class="absolute flex items-center justify-center overflow-hidden rounded-md px-1 text-[10px] font-semibold whitespace-nowrap text-white shadow-sm transition hover:brightness-110"
-            :class="[ROLE_STYLES[bar.role].bar, { 'ring-2 ring-rose-500 ring-offset-1': bar.critical }]"
-            :style="{ left: `${bar.left}px`, width: `${bar.width}px`, top: `${bar.top}px`, height: `${bar.height}px` }"
+            class="gantt-bar rounded-bar text-on-bar absolute flex items-center justify-center overflow-hidden bg-(--bar) px-1 text-[10px] font-semibold whitespace-nowrap shadow-sm transition hover:brightness-110"
+            :class="{ 'ring-critical ring-offset-surface ring-2 ring-offset-1': bar.critical }"
+            :data-role="bar.role"
+            :data-critical="bar.critical || undefined"
+            :style="{
+              left: `${bar.left}px`,
+              width: `${bar.width}px`,
+              top: `${bar.top}px`,
+              height: `${bar.height}px`,
+              '--bar': `var(--color-${bar.role})`,
+              '--bar-ink': `var(--color-${bar.role}-ink)`,
+            }"
           >
             {{ bar.text }}
           </div>
