@@ -1,11 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { modulesToCsv, parseModulesCsv } from '../src/domain/csv'
 
 const root = resolve(import.meta.dirname, '..')
 const read = (path: string) => readFileSync(resolve(root, path), 'utf8')
 
-const DOCS = ['AGENTS.md', 'docs/decisions.md']
+const DOCS = ['AGENTS.md', 'README.md', 'docs/decisions.md']
 
 /** 反引號裡看起來像 repo 內路徑的字串（含 / 或副檔名，排除網址路徑與時區名稱） */
 function repoPaths(markdown: string): string[] {
@@ -35,5 +36,21 @@ describe('文件', () => {
 
     expect(base).toBeDefined()
     expect(read('AGENTS.md')).toContain(`\`${base}\``)
+  })
+
+  it('README 的網站網址與 vite base 一致', () => {
+    const base = /base: '([^']+)'/.exec(read('vite.config.ts'))?.[1]
+
+    expect(read('README.md')).toContain(`https://lctech-jeff.github.io${base}`)
+  })
+
+  it('README 的 CSV 範例與匯出的標題列相同，而且可以原樣匯入', () => {
+    const example = /```csv\n([\s\S]*?)```/.exec(read('README.md'))?.[1]?.trimEnd()
+    let id = 0
+
+    expect(example?.split('\n')[0]).toBe(modulesToCsv([]))
+    const result = parseModulesCsv(example ?? '', () => `m${++id}`)
+    expect(result).toMatchObject({ ok: true, warnings: [] })
+    expect(result.ok && modulesToCsv(result.modules)).toBe(example)
   })
 })
