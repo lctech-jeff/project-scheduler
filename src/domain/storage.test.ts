@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { COMPANY_DAYS_OFF, TAIWAN_HOLIDAYS } from './holidays'
 import { computeSchedule } from './schedule'
 import {
   createDefaultState,
@@ -98,6 +99,13 @@ describe('createDefaultState', () => {
     expect(state.startDate).toBe('2026-12-01')
     expect(state.modules).toHaveLength(3)
     expect(computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode }).ok).toBe(true)
+  })
+
+  it('預設排除日是國定假日加上公司活動日、依日期排列；排除日欄位壞掉時也退回這一份', () => {
+    const expected = [...TAIWAN_HOLIDAYS, ...COMPANY_DAYS_OFF].map(h => h.date).toSorted()
+
+    expect(createDefaultState(TODAY).holidays.map(h => h.date)).toEqual(expected)
+    expect(restoreState(JSON.stringify({ holidays: 'broken' }), TODAY)?.holidays.map(h => h.date)).toEqual(expected)
   })
 
   it('範例資料同時示範前後端並行、略過的階段與前置阻擋', () => {
