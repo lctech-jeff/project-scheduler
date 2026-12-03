@@ -30,8 +30,7 @@
   --color-primary-soft: #e4edf7;
   --color-on-primary: #ffffff;
 
-  /* 關鍵路徑與錯誤 */
-  --color-critical: #d62839;
+  /* 錯誤訊息與刪除 */
   --color-critical-ink: #a51c2b;
   --color-critical-soft: #fde8ea;
   --color-critical-line: #f2b8bf;

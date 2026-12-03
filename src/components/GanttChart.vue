@@ -39,7 +39,6 @@ interface Bar {
   height: number
   text: string
   label: string
-  critical: boolean
 }
 
 const rows = computed(() =>
@@ -60,7 +59,7 @@ const rows = computed(() =>
       if (length <= 0) return []
       const width = Math.max(6, length * dayWidth.value - 4)
       const text = width >= 44 ? `${STAGE_LABELS[role]} ${length}d` : width >= 20 ? `${length}d` : ''
-      const label = `${module.name} ${STAGE_LABELS[role]} ${formatSpan(props.dates, span)}${span.critical ? '，關鍵路徑' : ''}`
+      const label = `${module.name} ${STAGE_LABELS[role]} ${formatSpan(props.dates, span)}`
       return [
         {
           role,
@@ -69,19 +68,18 @@ const rows = computed(() =>
           ...placement(role),
           text,
           label,
-          critical: span.critical,
         },
       ]
     })
 
-    return { id: module.id, name: module.name, critical: scheduled.critical, height, bars }
+    return { id: module.id, name: module.name, height, bars }
   }),
 )
 </script>
 
 <!--
   時刻表式甘特圖：表頭是深藍的工作天列，每段工作畫成一條兩端有站點的路線，
-  文字標在路線上方；關鍵路徑在路線外圍加紅框。
+  文字標在路線上方。關鍵路徑只在詳細日程表標示，這裡不另外標。
 -->
 <template>
   <div v-if="totalDays === 0" class="text-muted py-12 text-center text-xs">新增工作項目後會在這裡畫出甘特圖</div>
@@ -116,15 +114,9 @@ const rows = computed(() =>
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
+          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center border-r px-3 backdrop-blur-sm"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
-          <span
-            class="size-2 shrink-0 rounded-full"
-            :class="row.critical ? 'bg-critical' : 'bg-line-strong'"
-            :title="row.critical ? '關鍵路徑' : '一般路徑'"
-            aria-hidden="true"
-          ></span>
           <span class="text-ink truncate text-xs font-semibold" :title="row.name">{{ row.name }}</span>
         </div>
         <div
@@ -148,11 +140,7 @@ const rows = computed(() =>
             }"
           >
             {{ bar.text }}
-            <span
-              class="absolute inset-x-[5px] bottom-0.5 h-1.5 rounded-full bg-(--bar)"
-              :class="{ 'ring-critical ring-offset-surface ring-[1.5px] ring-offset-2': bar.critical }"
-              aria-hidden="true"
-            ></span>
+            <span class="absolute inset-x-[5px] bottom-0.5 h-1.5 rounded-full bg-(--bar)" aria-hidden="true"></span>
             <span
               class="bg-surface absolute -bottom-px left-0 size-3 rounded-full border-3 border-(--bar)"
               aria-hidden="true"

@@ -78,7 +78,7 @@ const rows = computed(() => {
           <td class="px-3 py-3 text-right whitespace-nowrap">
             <span
               class="inline-block rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              :class="row.critical ? 'bg-critical-soft text-critical-ink' : 'bg-sunken-strong text-ink-soft'"
+              :class="row.critical ? 'bg-ink-soft text-on-primary' : 'bg-sunken-strong text-ink-soft'"
             >
               {{ row.critical ? '關鍵路徑' : '一般路徑' }}
             </span>
