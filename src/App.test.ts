@@ -184,3 +184,18 @@ describe('甘特圖與日程表', () => {
     expect(await screen.findByText('已複製')).toBeTruthy()
   })
 })
+
+describe('版面', () => {
+  it('頁首顯示總工作天與完工日，排程結果排在輸入區前面', () => {
+    renderApp()
+
+    const banner = screen.getByRole('banner')
+    expect(within(within(banner).getByRole('group', { name: '預估總工作天' })).getByText('21')).toBeTruthy()
+    expect(within(within(banner).getByRole('group', { name: '預計完工日' })).getByText('2026-12-30')).toBeTruthy()
+    const gantt = screen.getByRole('heading', { name: '排程甘特圖' })
+    const settings = screen.getByRole('heading', { name: '排程設定' })
+    expect(gantt.compareDocumentPosition(settings) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    )
+  })
+})
