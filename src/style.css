@@ -1,0 +1,89 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: system-ui, -apple-system, 'PingFang TC', 'Noto Sans TC', 'Microsoft JhengHei', sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-slate-50 text-slate-800 antialiased;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+@layer components {
+  .card {
+    @apply rounded-2xl border border-slate-200 bg-white p-5 shadow-sm;
+  }
+
+  .card-title {
+    @apply mb-4 flex items-center gap-2 text-base font-bold text-slate-800;
+  }
+
+  .field-label {
+    @apply mb-1 block text-xs font-medium text-slate-600;
+  }
+
+  .field {
+    @apply rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/40;
+  }
+
+  .btn {
+    @apply inline-flex min-h-7 items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 focus-visible:outline-none;
+  }
+
+  .btn-primary {
+    @apply bg-indigo-600 font-semibold text-white shadow-sm hover:bg-indigo-700 active:bg-indigo-800;
+  }
+
+  .btn-secondary {
+    @apply border border-slate-200 bg-white text-slate-700 hover:bg-slate-100;
+  }
+
+  .btn-danger {
+    @apply bg-rose-600 font-semibold text-white hover:bg-rose-700;
+  }
+
+  .btn-amber {
+    @apply bg-amber-600 font-semibold text-white hover:bg-amber-700;
+  }
+
+  .btn-rose {
+    @apply bg-rose-600 text-white hover:bg-rose-700;
+  }
+
+  .btn-ghost-rose {
+    @apply min-h-6 border border-rose-200 bg-white px-2 py-0.5 text-[11px] text-rose-700 hover:bg-rose-50;
+  }
+
+  .btn-dark {
+    @apply border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700;
+  }
+
+  .btn-dark-danger {
+    @apply border border-rose-800/60 bg-rose-950/60 text-rose-200 hover:bg-rose-900/80;
+  }
+
+  /* 甘特圖每個工作天一條垂直格線，background-size 由元件依欄寬設定 */
+  .gantt-grid {
+    background-image: linear-gradient(to right, var(--color-slate-200) 1px, transparent 1px);
+  }
+
+  .confirm-dialog {
+    @apply m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-slate-200 bg-white p-5 shadow-xl;
+  }
+}
+
+/* 開著確認視窗時，捲動不會帶動後面的頁面 */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(15 23 42 / 0.45);
+}
