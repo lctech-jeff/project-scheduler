@@ -1,5 +1,5 @@
 import { isValidDate } from './calendar'
-import { COMPANY_DAYS_OFF, TAIWAN_HOLIDAYS } from './holidays'
+import { byDate, COMPANY_DAYS_OFF, TAIWAN_HOLIDAYS } from './holidays'
 import { ROLES, type Capacity, type DependencyMode, type Holiday, type WorkModule, type WorkWeek } from './types'
 
 /** 畫面上所有可調整的設定；排程結果每次由這些資料重新計算，不另外儲存 */
@@ -36,7 +36,7 @@ function defaultStartDate(today: string): string {
 
 /** 預設排除日：國定假日加上公司共同的休假日 */
 function defaultHolidays(): Holiday[] {
-  return structuredClone([...TAIWAN_HOLIDAYS, ...COMPANY_DAYS_OFF]).toSorted((a, b) => a.date.localeCompare(b.date))
+  return structuredClone([...TAIWAN_HOLIDAYS, ...COMPANY_DAYS_OFF]).toSorted(byDate)
 }
 
 export function createDefaultState(today: string): SchedulerState {
@@ -71,13 +71,13 @@ function restoreCapacity(value: unknown): Capacity {
 
 function restoreHolidays(value: unknown): Holiday[] {
   if (!Array.isArray(value)) return defaultHolidays()
-  const byDate = new Map<string, Holiday>()
+  const unique = new Map<string, Holiday>()
   for (const item of value) {
     if (isRecord(item) && typeof item.date === 'string' && isValidDate(item.date) && typeof item.name === 'string') {
-      byDate.set(item.date, { date: item.date, name: item.name })
+      unique.set(item.date, { date: item.date, name: item.name })
     }
   }
-  return [...byDate.values()].toSorted((a, b) => a.date.localeCompare(b.date))
+  return [...unique.values()].toSorted(byDate)
 }
 
 function restoreModules(value: unknown): WorkModule[] {

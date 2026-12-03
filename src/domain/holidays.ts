@@ -1,5 +1,8 @@
 import type { Holiday } from './types'
 
+/** 排除日依日期排序 */
+export const byDate = (a: Holiday, b: Holiday) => a.date.localeCompare(b.date)
+
 /**
  * 預設排除的台灣放假日：行政院人事行政總處「政府行政機關辦公日曆表」裡不在週日的放假日。
  * 週六的節日也收進來，週休一日的團隊才會跳過它們。

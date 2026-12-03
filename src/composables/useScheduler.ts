@@ -1,10 +1,10 @@
 import { computed, inject, reactive, ref, toRaw, watch, type InjectionKey } from 'vue'
 import { isValidDate, workdayDates } from '../domain/calendar'
 import { modulesToCsv, parseModulesCsv, scheduleToCsv, type CsvImportResult } from '../domain/csv'
-import { TAIWAN_HOLIDAYS } from '../domain/holidays'
+import { byDate, TAIWAN_HOLIDAYS } from '../domain/holidays'
 import { computeSchedule, summarizeWorkload, wouldCreateCycle } from '../domain/schedule'
 import { cloneSampleModules, createDefaultState, loadState, saveState, type SchedulerState } from '../domain/storage'
-import { ROLES, type Holiday, type Role } from '../domain/types'
+import { ROLES, type Role } from '../domain/types'
 
 export type StorageLike = Pick<Storage, 'getItem' | 'setItem'>
 
@@ -20,8 +20,6 @@ export function clampInt(value: number, min: number, max: number): number {
   if (!Number.isFinite(value)) return min
   return Math.min(max, Math.max(min, Math.floor(value)))
 }
-
-const byDate = (a: Holiday, b: Holiday) => a.date.localeCompare(b.date)
 
 function createId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `m-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
