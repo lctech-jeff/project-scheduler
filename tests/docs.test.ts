@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { modulesToCsv, parseModulesCsv } from '../src/domain/csv'
@@ -22,6 +22,19 @@ describe('文件', () => {
 
     expect(paths.length).toBeGreaterThan(0)
     expect(paths.filter(path => !existsSync(resolve(root, path)))).toEqual([])
+  })
+
+  it.each(DOCS)('%s 提到的常數都在程式裡宣告', doc => {
+    const names = [...read(doc).matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`/g)].map(match => match[1]!)
+    const source = ['src', 'tests']
+      .flatMap(dir =>
+        readdirSync(resolve(root, dir), { recursive: true, encoding: 'utf8' })
+          .filter(file => /\.(ts|vue)$/.test(file))
+          .map(file => read(`${dir}/${file}`)),
+      )
+      .join('\n')
+
+    expect(names.filter(name => !new RegExp(`\\bconst ${name}\\b`).test(source))).toEqual([])
   })
 
   it('AGENTS.md 寫的 localStorage key 與程式一致', () => {
