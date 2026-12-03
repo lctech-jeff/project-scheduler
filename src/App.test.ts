@@ -159,7 +159,7 @@ describe('甘特圖與日程表', () => {
   it('關鍵路徑上的工作標示為關鍵路徑，有浮時的模組標示為一般路徑', () => {
     renderApp()
 
-    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/03 ~ 12/10 (6d)，關鍵路徑' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/01 ~ 12/08 (6d)，關鍵路徑' })).toBeTruthy()
     const relaxed = screen.getAllByRole('img', { name: /^活動報名頁 / })
     expect(relaxed.length).toBeGreaterThan(0)
     expect(relaxed.every(bar => !bar.getAttribute('aria-label')!.includes('關鍵路徑'))).toBe(true)
@@ -172,7 +172,7 @@ describe('甘特圖與日程表', () => {
     await fireEvent.update(screen.getByLabelText('排除日期'), TODAY)
     await user.click(screen.getByRole('button', { name: '新增排除日' }))
 
-    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/04 ~ 12/11 (6d)，關鍵路徑' })).toBeTruthy()
+    expect(screen.getByRole('img', { name: '權限 API 重構 後端 12/01 ~ 12/09 (6d)，關鍵路徑' })).toBeTruthy()
   })
 
   it('複製日程表 CSV 到剪貼簿並顯示已複製', async () => {

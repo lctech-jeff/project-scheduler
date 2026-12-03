@@ -66,7 +66,7 @@ describe('restoreState', () => {
     })
 
     expect(restoreState(raw, TODAY)).toEqual({
-      startDate: TODAY,
+      startDate: '2026-12-01',
       workWeek: 'five',
       capacity: { design: 2, be: 1, fe: 1, qa: 1 },
       mode: 'fast_track',
@@ -92,10 +92,10 @@ describe('loadState / saveState', () => {
 })
 
 describe('createDefaultState', () => {
-  it('第一次使用：從今天開始、三個可以排程的範例工作項目', () => {
+  it('第一次使用：從當月 1 日開始、三個可以排程的範例工作項目', () => {
     const state = createDefaultState(TODAY)
 
-    expect(state.startDate).toBe(TODAY)
+    expect(state.startDate).toBe('2026-12-01')
     expect(state.modules).toHaveLength(3)
     expect(computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode }).ok).toBe(true)
   })
