@@ -16,7 +16,20 @@ function repoPaths(markdown: string): string[] {
     .filter(text => !text.startsWith('/') && !/^[A-Z][a-z]+\/[A-Z]/.test(text))
 }
 
+/** src 與 tests 底下所有 .ts、.vue 的內容，串成一個字串 */
+function sourceText(): string {
+  return ['src', 'tests']
+    .flatMap(dir =>
+      readdirSync(resolve(root, dir), { recursive: true, encoding: 'utf8' })
+        .filter(file => /\.(ts|vue)$/.test(file))
+        .map(file => read(`${dir}/${file}`)),
+    )
+    .join('\n')
+}
+
 describe('文件', () => {
+  const source = sourceText()
+
   it.each(DOCS)('%s 提到的 repo 內路徑都存在', doc => {
     const paths = repoPaths(read(doc))
 
@@ -26,13 +39,6 @@ describe('文件', () => {
 
   it.each(DOCS)('%s 提到的常數都在程式裡宣告', doc => {
     const names = [...read(doc).matchAll(/`([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)`/g)].map(match => match[1]!)
-    const source = ['src', 'tests']
-      .flatMap(dir =>
-        readdirSync(resolve(root, dir), { recursive: true, encoding: 'utf8' })
-          .filter(file => /\.(ts|vue)$/.test(file))
-          .map(file => read(`${dir}/${file}`)),
-      )
-      .join('\n')
 
     expect(names.filter(name => !new RegExp(`\\bconst ${name}\\b`).test(source))).toEqual([])
   })
