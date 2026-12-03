@@ -93,7 +93,7 @@ const kpi = computed(() => {
         <div class="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h2 :id="ganttHeadingId" class="text-ink text-base font-bold">排程甘特圖</h2>
-            <p class="text-muted text-xs">以工作天為單位；紅框是關鍵路徑上的工作，延誤會直接推遲完工日</p>
+            <p class="text-muted text-xs">每一欄是一個工作天，放假的日子不列出</p>
           </div>
           <ul class="flex flex-wrap items-center gap-3 text-xs font-medium" aria-label="圖例">
             <li v-for="role in ROLES" :key="role" class="flex items-center gap-1.5">
@@ -103,13 +103,6 @@ const kpi = computed(() => {
                 aria-hidden="true"
               ></span
               >{{ STAGE_LABELS[role] }}
-            </li>
-            <li class="flex items-center gap-1.5">
-              <span
-                class="bg-ink-soft ring-critical ring-offset-surface inline-block h-1.5 w-[18px] rounded-full ring-[1.5px] ring-offset-2"
-                aria-hidden="true"
-              ></span
-              >關鍵路徑
             </li>
           </ul>
         </div>
