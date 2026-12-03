@@ -20,4 +20,4 @@
 ## 環境與工具
 
 - TypeScript 鎖在 5.9：`vue-tsc` 依賴 TypeScript 5 的 JS API，7.x 是原生改寫版，`vue-tsc` 不能用。
-- 這是公開 repo：範例資料、測試資料、假日清單與 commit 訊息，都不放公司內部的專案名稱、人名或內部日子。
+- 這是公開 repo：範例資料、測試資料與 commit 訊息，都不放公司內部的專案名稱、人名或活動名稱。公司共同的休假日放在 `src/domain/holidays.ts` 的 `COMPANY_DAYS_OFF`，只寫日期與「公司活動日」這類通用名稱。
