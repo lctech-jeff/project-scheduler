@@ -68,9 +68,10 @@ function reachable(start: string, next: Map<string, string[]>): string[] {
  * 符合好幾種時取最前面的那種（前置、下游、間接前置、間接下游）。沒有選取（null）或找不到 id 時都沒有關係。
  */
 export function blockerRelations(modules: WorkModule[], id: string | null): Map<string, BlockerRelation> {
-  const { blockersOf, dependentsOf } = adjacency(modules)
   const relations = new Map<string, BlockerRelation>()
-  if (id === null || !blockersOf.has(id)) return relations
+  if (id === null) return relations
+  const { blockersOf, dependentsOf } = adjacency(modules)
+  if (!blockersOf.has(id)) return relations
 
   const mark = (others: string[], relation: BlockerRelation) => {
     for (const other of others) if (!relations.has(other)) relations.set(other, relation)
@@ -80,6 +81,11 @@ export function blockerRelations(modules: WorkModule[], id: string | null): Map<
   mark(reachable(id, blockersOf), 'indirect-blocker')
   mark(reachable(id, dependentsOf), 'indirect-dependent')
   return relations
+}
+
+/** 有選取時，跟選取的項目沒有阻擋關係的其他項目，甘特圖與關係圖都把它變淡。relations 是同一個選取的 blockerRelations */
+export function isUnrelated(id: string, selected: string | null, relations: Map<string, BlockerRelation>): boolean {
+  return selected !== null && id !== selected && !relations.has(id)
 }
 
 /**

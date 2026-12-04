@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { blockerRelations } from '../domain/blockers'
+import { blockerRelations, isUnrelated } from '../domain/blockers'
 import { formatMonthDay, formatSpan } from '../domain/calendar'
 import { ROLES, type Role, type Schedule, type WorkModule } from '../domain/types'
 import PriorityBadge from './PriorityBadge.vue'
@@ -87,10 +87,16 @@ const rows = computed(() =>
     })
 
     const rank = index < props.priorityCount ? index + 1 : null
-    const relation = relations.value.get(module.id) ?? null
-    const isSelected = module.id === selected.value
-    const dimmed = selected.value !== null && !isSelected && relation === null
-    return { id: module.id, name: module.name, rank, height, bars, relation, selected: isSelected, dimmed }
+    return {
+      id: module.id,
+      name: module.name,
+      rank,
+      height,
+      bars,
+      relation: relations.value.get(module.id) ?? null,
+      selected: module.id === selected.value,
+      dimmed: isUnrelated(module.id, selected.value, relations.value),
+    }
   }),
 )
 </script>

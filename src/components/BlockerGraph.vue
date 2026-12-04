@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
 import { useScheduler } from '../composables/useScheduler'
-import { blockerRelations, layoutBlockerGraph, type GraphEdge, type GraphPoint } from '../domain/blockers'
+import { blockerRelations, isUnrelated, layoutBlockerGraph, type GraphEdge, type GraphPoint } from '../domain/blockers'
 import { wouldCreateCycle } from '../domain/schedule'
 import type { WorkModule } from '../domain/types'
 import RelationTag from './RelationTag.vue'
@@ -96,10 +96,9 @@ const NODE_STYLES = {
 }
 
 function nodeOf(id: string) {
-  const relation = relations.value.get(id) ?? null
   const emphasis: keyof typeof NODE_STYLES =
-    id === selected.value ? 'selected' : selected.value !== null && relation === null ? 'dimmed' : 'normal'
-  return { id, name: scheduler.nameOf(id), relation, emphasis }
+    id === selected.value ? 'selected' : isUnrelated(id, selected.value, relations.value) ? 'dimmed' : 'normal'
+  return { id, name: scheduler.nameOf(id), relation: relations.value.get(id) ?? null, emphasis }
 }
 
 const nodes = computed(() =>
