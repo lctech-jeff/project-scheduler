@@ -38,9 +38,7 @@ const MOVES = [
 async function reorder(id: string, change: () => void, focusOrder: readonly PriorityAction[]) {
   change()
   await nextTick()
-  const item = [...(listEl.value?.querySelectorAll<HTMLElement>('[data-module-id]') ?? [])].find(
-    element => element.dataset.moduleId === id,
-  )
+  const item = listEl.value?.querySelector(`[data-module-id="${CSS.escape(id)}"]`)
   const target = focusOrder
     .map(action => item?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`))
     .find(button => button && !button.disabled)
@@ -160,8 +158,8 @@ function runImport() {
     </p>
     <p v-else class="text-muted mb-2 text-[11px]">設為優先的項目照順序先排，其他依關鍵路徑自動安排。</p>
     <!--
-      拖曳（useDragReorder）依賴這份清單的結構：項目帶 data-module-id，優先項目排在最前面；
-      py-1.5 讓浮起的卡片陰影不被捲動區裁掉。
+      拖曳（useDragReorder）與調整後的焦點還原（reorder）都靠 data-module-id 找到項目；
+      拖曳另外依賴優先項目排在最前面。py-1.5 讓浮起的卡片陰影不被捲動區裁掉。
     -->
     <ul ref="listEl" aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto py-1.5 pr-1">
       <template v-for="(m, index) in scheduler.state.modules" :key="m.id">
