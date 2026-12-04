@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { reactive, ref, useId } from 'vue'
+import { computed, nextTick, reactive, ref, useId } from 'vue'
+import { useDragReorder } from '../composables/useDragReorder'
 import { MAX_DAYS, useScheduler } from '../composables/useScheduler'
 import { ROLES, type WorkModule } from '../domain/types'
 import CopyButton from './CopyButton.vue'
 import NumberField from './NumberField.vue'
+import PriorityBadge from './PriorityBadge.vue'
 import { ROLE_STYLES, STAGE_LABELS } from './roleStyles'
 
 const scheduler = useScheduler()
@@ -19,6 +21,43 @@ const csvText = ref('')
 const importError = ref('')
 const importNotice = ref('')
 const importWarnings = ref<string[]>([])
+const listEl = ref<HTMLUListElement>()
+
+type PriorityAction = 'up' | 'down' | 'prioritize' | 'deprioritize'
+
+/** 上移、下移：移動幾名、按完後焦點優先放回哪顆按鈕，以及箭頭圖示 */
+const MOVES = [
+  { action: 'up', label: '上移', offset: -1, focusOrder: ['up', 'down', 'deprioritize'], icon: 'M5 15l7-7 7 7' },
+  { action: 'down', label: '下移', offset: 1, focusOrder: ['down', 'up', 'deprioritize'], icon: 'M19 9l-7 7-7-7' },
+] as const
+
+/**
+ * 調整優先順序後，按下的按鈕會被換掉或移位，焦點會掉到頁面最上面。
+ * 改完把焦點放回同一個項目上第一個還能按的按鈕，用鍵盤的人可以接著調整。
+ */
+async function reorder(id: string, change: () => void, focusOrder: readonly PriorityAction[]) {
+  change()
+  await nextTick()
+  const item = listEl.value?.querySelector(`[data-module-id="${CSS.escape(id)}"]`)
+  const target = focusOrder
+    .map(action => item?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`))
+    .find(button => button && !button.disabled)
+  target?.focus()
+}
+
+const drag = useDragReorder({
+  list: listEl,
+  priorityCount: () => scheduler.state.priorityCount,
+  place: scheduler.movePriorityTo,
+})
+
+/** 拖曳只調整優先項目的名次：有兩個以上才有東西可以排 */
+const canDrag = computed(() => scheduler.state.priorityCount > 1)
+
+/** 拖曳中的卡片浮起來；位置與讓位的動畫由 drag.itemStyle 決定 */
+function cardClass(id: string) {
+  return drag.draggingId.value === id ? 'bg-surface shadow-lg' : 'bg-sunken hover:bg-sunken-strong/80 transition-colors'
+}
 
 function candidates(module: WorkModule) {
   return scheduler.state.modules.filter(m => m.id !== module.id && !module.blockers.includes(m.id))
@@ -85,7 +124,8 @@ function runImport() {
       <label :for="csvId" class="text-caution-ink block text-[11px] font-semibold">CSV 內容</label>
       <p class="text-caution-ink/80 text-[11px]">
         可直接貼上 Google Sheets
-        複製的表格。欄位依序：名稱、設計、後端、前端、QA（天）、前置阻擋（填名稱，多項用分號分隔）。
+        複製的表格。欄位依序：模組名稱、設計、後端、前端、QA（天）、前置阻擋（填名稱，多項用分號分隔）、優先順序（填
+        1、2、3…，留空代表不設優先）。
       </p>
       <textarea :id="csvId" v-model="csvText" rows="4" class="field w-full font-mono text-xs"></textarea>
       <p v-if="importError" role="alert" class="text-critical-ink text-xs font-medium">{{ importError }}</p>
@@ -108,88 +148,167 @@ function runImport() {
     >
       尚未新增任何工作項目
     </p>
-    <ul aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
-      <li
-        v-for="m in scheduler.state.modules"
-        :key="m.id"
-        :aria-label="m.name"
-        class="rounded-inset border-line bg-sunken hover:bg-sunken-strong/80 border p-3 transition"
-      >
-        <div class="flex items-start justify-between gap-2">
-          <p class="text-ink min-w-0 truncate text-sm font-bold" :title="m.name">{{ m.name }}</p>
-          <button
-            type="button"
-            class="rounded-control text-muted hover:bg-critical-soft hover:text-critical-ink grid size-7 shrink-0 place-items-center"
-            :aria-label="`刪除 ${m.name}`"
-            @click="scheduler.removeModule(m.id)"
-          >
-            <svg
-              class="size-4"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              viewBox="0 0 24 24"
+    <p v-else class="text-muted mb-2 text-[11px]">設為優先的項目照順序先排，其他依關鍵路徑自動安排。</p>
+    <!--
+      拖曳（useDragReorder）與調整後的焦點還原（reorder）都靠 data-module-id 找到項目；
+      拖曳另外依賴優先項目排在最前面。py-1.5 讓浮起的卡片陰影不被捲動區裁掉。
+    -->
+    <ul ref="listEl" aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto py-1.5 pr-1">
+      <template v-for="(m, index) in scheduler.state.modules" :key="m.id">
+        <!-- 優先項目與其他項目的分界 -->
+        <li
+          v-if="index > 0 && index === scheduler.state.priorityCount"
+          aria-hidden="true"
+          class="border-line-strong border-t border-dashed"
+        ></li>
+        <li
+          :aria-label="m.name"
+          :data-module-id="m.id"
+          class="rounded-inset border-line relative border p-3"
+          :class="cardClass(m.id)"
+          :style="drag.itemStyle(m.id)"
+        >
+          <div class="flex items-center gap-1.5">
+            <!-- 只給滑鼠與觸控用；用鍵盤的人用旁邊的上移、下移做一樣的事 -->
+            <span
+              v-if="canDrag && index < scheduler.state.priorityCount"
               aria-hidden="true"
+              title="拖曳調整優先順序"
+              class="text-muted hover:text-ink -ml-1.5 grid h-7 w-5 shrink-0 cursor-grab touch-none place-items-center select-none active:cursor-grabbing"
+              @pointerdown="drag.start($event, m.id)"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
-              />
-            </svg>
-          </button>
-        </div>
-
-        <div class="mt-1.5 flex flex-wrap gap-1 text-xs">
-          <label
-            v-for="role in ROLES"
-            :key="role"
-            class="flex items-center gap-1 rounded border px-1.5 py-0.5"
-            :class="ROLE_STYLES[role].chip"
-            :title="STAGE_LABELS[role]"
-          >
-            <span aria-hidden="true">{{ SHORT_LABELS[role] }}</span>
-            <NumberField
-              :model-value="m[role]"
-              :min="0"
-              :max="MAX_DAYS"
-              :aria-label="`${m.name} 的${DAY_NAMES[role]}天數`"
-              class="bg-surface w-10 rounded border border-current/20 py-0.5 text-center text-xs font-semibold"
-              @update:model-value="scheduler.setDuration(m.id, role, $event)"
-            />
-          </label>
-        </div>
-
-        <div class="border-line/70 mt-2 flex flex-wrap items-center gap-1 border-t pt-1.5">
-          <span
-            v-for="blockerId in m.blockers"
-            :key="blockerId"
-            class="border-caution-line bg-caution-soft text-caution-ink inline-flex items-center gap-1 rounded border py-0.5 pr-0.5 pl-1.5 text-[11px]"
-          >
-            <span><span aria-hidden="true">🔒</span> {{ scheduler.nameOf(blockerId) }}</span>
+              <svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <circle cx="5.5" cy="3.5" r="1.25" />
+                <circle cx="10.5" cy="3.5" r="1.25" />
+                <circle cx="5.5" cy="8" r="1.25" />
+                <circle cx="10.5" cy="8" r="1.25" />
+                <circle cx="5.5" cy="12.5" r="1.25" />
+                <circle cx="10.5" cy="12.5" r="1.25" />
+              </svg>
+            </span>
+            <PriorityBadge v-if="index < scheduler.state.priorityCount" :rank="(drag.rankOf(m.id) ?? index) + 1" />
+            <p
+              class="text-ink line-clamp-2 min-w-0 flex-1 text-sm font-bold text-pretty wrap-break-word"
+              :title="m.name"
+            >
+              {{ m.name }}
+            </p>
+            <template v-if="index < scheduler.state.priorityCount">
+              <button
+                v-for="move in MOVES"
+                :key="move.action"
+                type="button"
+                class="icon-btn"
+                :aria-label="`${move.label} ${m.name}`"
+                :disabled="index + move.offset < 0 || index + move.offset >= scheduler.state.priorityCount"
+                :data-action="move.action"
+                @click="reorder(m.id, () => scheduler.movePriorityTo(m.id, index + move.offset), move.focusOrder)"
+              >
+                <svg
+                  class="size-4"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                >
+                  <path stroke-linecap="round" stroke-linejoin="round" :d="move.icon" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                class="btn btn-secondary btn-sm"
+                :aria-label="`取消優先 ${m.name}`"
+                data-action="deprioritize"
+                @click="reorder(m.id, () => scheduler.deprioritize(m.id), ['prioritize'])"
+              >
+                取消優先
+              </button>
+            </template>
+            <button
+              v-else
+              type="button"
+              class="btn btn-secondary btn-sm"
+              :aria-label="`設為優先 ${m.name}`"
+              data-action="prioritize"
+              @click="reorder(m.id, () => scheduler.prioritize(m.id), ['deprioritize'])"
+            >
+              設為優先
+            </button>
             <button
               type="button"
-              class="text-caution-strong hover:bg-caution-line/50 hover:text-caution-ink grid size-5 place-items-center rounded"
-              :aria-label="`移除前置阻擋 ${scheduler.nameOf(blockerId)}`"
-              @click="onRemoveBlocker(m, blockerId)"
+              class="icon-btn hover:bg-critical-soft hover:text-critical-ink"
+              :aria-label="`刪除 ${m.name}`"
+              @click="scheduler.removeModule(m.id)"
             >
-              <span aria-hidden="true">×</span>
+              <svg
+                class="size-4"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                viewBox="0 0 24 24"
+                aria-hidden="true"
+              >
+                <path
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"
+                />
+              </svg>
             </button>
-          </span>
-          <select
-            v-if="candidates(m).length > 0"
-            :aria-label="`新增 ${m.name} 的前置阻擋`"
-            class="border-line-strong bg-surface text-ink-mid hover:border-primary max-w-40 truncate rounded border px-1.5 py-0.5 text-[11px]"
-            @change="onAddBlocker(m, $event)"
-          >
-            <option value="">＋ 前置阻擋…</option>
-            <option v-for="c in candidates(m)" :key="c.id" :value="c.id">{{ c.name }}</option>
-          </select>
-        </div>
-        <p v-if="blockerErrors[m.id]" role="alert" class="text-critical-ink mt-1.5 text-xs font-medium">
-          {{ blockerErrors[m.id] }}
-        </p>
-      </li>
+          </div>
+
+          <div class="mt-1.5 flex flex-wrap gap-1 text-xs">
+            <label
+              v-for="role in ROLES"
+              :key="role"
+              class="flex items-center gap-1 rounded border px-1.5 py-0.5"
+              :class="ROLE_STYLES[role].chip"
+              :title="STAGE_LABELS[role]"
+            >
+              <span aria-hidden="true">{{ SHORT_LABELS[role] }}</span>
+              <NumberField
+                :model-value="m[role]"
+                :min="0"
+                :max="MAX_DAYS"
+                :aria-label="`${m.name} 的${DAY_NAMES[role]}天數`"
+                class="bg-surface w-10 rounded border border-current/20 py-0.5 text-center text-xs font-semibold"
+                @update:model-value="scheduler.setDuration(m.id, role, $event)"
+              />
+            </label>
+          </div>
+
+          <div class="border-line/70 mt-2 flex flex-wrap items-center gap-1 border-t pt-1.5">
+            <span
+              v-for="blockerId in m.blockers"
+              :key="blockerId"
+              class="border-caution-line bg-caution-soft text-caution-ink inline-flex items-center gap-1 rounded border py-0.5 pr-0.5 pl-1.5 text-[11px]"
+            >
+              <span><span aria-hidden="true">🔒</span> {{ scheduler.nameOf(blockerId) }}</span>
+              <button
+                type="button"
+                class="text-caution-strong hover:bg-caution-line/50 hover:text-caution-ink grid size-5 place-items-center rounded"
+                :aria-label="`移除前置阻擋 ${scheduler.nameOf(blockerId)}`"
+                @click="onRemoveBlocker(m, blockerId)"
+              >
+                <span aria-hidden="true">×</span>
+              </button>
+            </span>
+            <select
+              v-if="candidates(m).length > 0"
+              :aria-label="`新增 ${m.name} 的前置阻擋`"
+              class="border-line-strong bg-surface text-ink-mid hover:border-primary max-w-40 truncate rounded border px-1.5 py-0.5 text-[11px]"
+              @change="onAddBlocker(m, $event)"
+            >
+              <option value="">＋ 前置阻擋…</option>
+              <option v-for="c in candidates(m)" :key="c.id" :value="c.id">{{ c.name }}</option>
+            </select>
+          </div>
+          <p v-if="blockerErrors[m.id]" role="alert" class="text-critical-ink mt-1.5 text-xs font-medium">
+            {{ blockerErrors[m.id] }}
+          </p>
+        </li>
+      </template>
     </ul>
   </section>
 </template>

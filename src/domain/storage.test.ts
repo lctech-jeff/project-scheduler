@@ -23,6 +23,7 @@ const STATE: SchedulerState = {
     { id: 'a', name: '首頁', design: 1, be: 2, fe: 3, qa: 1, blockers: [] },
     { id: 'b', name: '列表頁', design: 0, be: 2, fe: 2, qa: 1, blockers: ['a'] },
   ],
+  priorityCount: 1,
 }
 
 function memoryStorage() {
@@ -64,6 +65,7 @@ describe('restoreState', () => {
         { id: 'a', name: '首頁', design: 1, be: 2, fe: 3, qa: 1, blockers: ['ghost'] },
         { id: 'b', name: 42 },
       ],
+      priorityCount: 2,
     })
 
     expect(restoreState(raw, TODAY)).toEqual({
@@ -73,7 +75,14 @@ describe('restoreState', () => {
       mode: 'fast_track',
       holidays: [{ date: '2027-01-01', name: '開國紀念日' }],
       modules: [{ id: 'a', name: '首頁', design: 1, be: 2, fe: 3, qa: 1, blockers: [] }],
+      priorityCount: 0,
     })
+  })
+
+  it('舊版存檔沒有優先欄位時，全部不設優先', () => {
+    const { priorityCount: _, ...saved } = STATE
+
+    expect(restoreState(JSON.stringify(saved), TODAY)).toEqual({ ...STATE, priorityCount: 0 })
   })
 })
 

@@ -2,6 +2,7 @@ import { computed, inject, reactive, ref, toRaw, watch, type InjectionKey } from
 import { isValidDate, workdayDates } from '../domain/calendar'
 import { modulesToCsv, parseModulesCsv, scheduleToCsv, type CsvImportResult } from '../domain/csv'
 import { byDate, TAIWAN_HOLIDAYS } from '../domain/holidays'
+import { placeModule } from '../domain/priority'
 import { computeSchedule, summarizeWorkload, wouldCreateCycle } from '../domain/schedule'
 import { cloneSampleModules, createDefaultState, loadState, saveState, type SchedulerState } from '../domain/storage'
 import { ROLES, type Role } from '../domain/types'
@@ -40,7 +41,9 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     { deep: true },
   )
 
-  const outcome = computed(() => computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode }))
+  const outcome = computed(() =>
+    computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode, priorityCount: state.priorityCount }),
+  )
   const dates = computed(() =>
     outcome.value.ok
       ? workdayDates(
@@ -75,6 +78,8 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
   }
 
   function removeModule(id: string) {
+    const index = state.modules.findIndex(m => m.id === id)
+    if (index !== -1 && index < state.priorityCount) state.priorityCount--
     state.modules = state.modules.filter(m => m.id !== id)
     for (const m of state.modules) m.blockers = m.blockers.filter(blocker => blocker !== id)
   }
@@ -97,6 +102,27 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
   function removeBlocker(id: string, blockerId: string) {
     const module = findModule(id)
     if (module) module.blockers = module.blockers.filter(b => b !== blockerId)
+  }
+
+  /** 把模組移到優先區或其他區的第 position 個（從 0 起算），超出範圍就放在該區最後 */
+  function placeInOrder(id: string, prioritized: boolean, position: number) {
+    Object.assign(state, placeModule(state, id, prioritized, position))
+  }
+
+  /** 設為優先：排在優先項目的最後 */
+  function prioritize(id: string) {
+    placeInOrder(id, true, Infinity)
+  }
+
+  /** 取消優先：排在其他項目的最前面 */
+  function deprioritize(id: string) {
+    placeInOrder(id, false, 0)
+  }
+
+  /** 優先項目移到第 position 名（從 0 起算），超出範圍就排第一或最後；不是優先項目時不動 */
+  function movePriorityTo(id: string, position: number) {
+    const index = state.modules.findIndex(m => m.id === id)
+    if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, position)
   }
 
   function setCapacity(role: Role, value: number) {
@@ -128,15 +154,20 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
 
   function loadSample() {
     state.modules = cloneSampleModules()
+    state.priorityCount = 0
   }
 
   function clearModules() {
     state.modules = []
+    state.priorityCount = 0
   }
 
   function importCsv(text: string): CsvImportResult {
     const result = parseModulesCsv(text, createId)
-    if (result.ok) state.modules = result.modules
+    if (result.ok) {
+      state.modules = result.modules
+      state.priorityCount = result.priorityCount
+    }
     return result
   }
 
@@ -153,6 +184,9 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     setDuration,
     addBlocker,
     removeBlocker,
+    prioritize,
+    deprioritize,
+    movePriorityTo,
     setCapacity,
     setStartDate,
     addHoliday,
@@ -161,7 +195,7 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     loadSample,
     clearModules,
     importCsv,
-    modulesCsv: () => modulesToCsv(state.modules),
+    modulesCsv: () => modulesToCsv(state.modules, state.priorityCount),
     scheduleCsv: () => (outcome.value.ok ? scheduleToCsv(state.modules, outcome.value.schedule, dates.value) : ''),
   }
 }

@@ -1,12 +1,16 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
+import { modulesToCsv } from './domain/csv'
 import { STORAGE_KEY } from './domain/storage'
 
 const TODAY = '2026-12-03' // 週四
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function memoryStorage() {
   const data = new Map<string, string>()
@@ -38,6 +42,28 @@ function savedState(storage: FakeStorage) {
   return JSON.parse(storage.getItem(STORAGE_KEY) ?? 'null')
 }
 
+function moduleItem(name: string) {
+  return within(moduleList()).getByRole('listitem', { name })
+}
+
+function totalDays() {
+  return within(screen.getByRole('group', { name: '預估總工作天' }))
+}
+
+/** happy-dom 不排版，位置一律是 0：改成模組清單在 y=100～500，清單項目依序高 100、間隔 10 */
+function stubListLayout() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const index = [...document.querySelectorAll('[data-module-id]')].indexOf(this)
+    return index === -1
+      ? DOMRect.fromRect({ x: 0, y: 100, width: 320, height: 400 })
+      : DOMRect.fromRect({ x: 0, y: 100 + index * 110, width: 320, height: 100 })
+  })
+}
+
+function dragHandle(name: string) {
+  return within(moduleItem(name)).getByTitle('拖曳調整優先順序')
+}
+
 describe('第一次開啟', () => {
   it('顯示三個範例工作項目、算出排程，並存進 localStorage', () => {
     const { storage } = renderApp()
@@ -57,6 +83,7 @@ describe('localStorage 儲存當下結果', () => {
     await first.user.type(feInput, '12')
     await fireEvent.update(screen.getByLabelText('專案起始日'), '2027-01-04')
     await first.user.selectOptions(screen.getByRole('combobox', { name: '跨模組阻擋解除時機' }), 'strict')
+    await first.user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
     first.unmount()
 
     renderApp(storage)
@@ -64,6 +91,8 @@ describe('localStorage 儲存當下結果', () => {
     expect((screen.getByRole('spinbutton', { name: '會員中心改版 的前端天數' }) as HTMLInputElement).value).toBe('12')
     expect((screen.getByLabelText('專案起始日') as HTMLInputElement).value).toBe('2027-01-04')
     expect((screen.getByRole('combobox', { name: '跨模組阻擋解除時機' }) as HTMLSelectElement).value).toBe('strict')
+    expect(moduleNames()[0]).toBe('活動報名頁')
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 1')).toBeTruthy()
     expect(screen.getByText('已還原上次儲存的排程')).toBeTruthy()
   })
 
@@ -138,6 +167,191 @@ describe('CSV 匯入', () => {
     await fireEvent.update(textarea, '模組名稱,設計(天),後端(天),前端(天),QA(天),前置阻擋\nA,1,1,1,1,\nB,1,1,1,1,A')
     await user.click(screen.getByRole('button', { name: '匯入並取代清單' }))
     expect(moduleNames()).toEqual(['A', 'B'])
+  })
+
+  it('匯入有優先順序的 CSV，優先項目排到最前面；複製模組 CSV 帶著優先順序', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '匯入 CSV' }))
+
+    await fireEvent.update(screen.getByLabelText('CSV 內容'), 'A,1,1,1,1,,\nB,1,1,1,1,,1')
+    await user.click(screen.getByRole('button', { name: '匯入並取代清單' }))
+    await user.click(screen.getByRole('button', { name: '複製模組 CSV' }))
+
+    expect(moduleNames()).toEqual(['B', 'A'])
+    expect(within(moduleItem('B')).getByText('優先第 1')).toBeTruthy()
+    expect((await navigator.clipboard.readText()).split('\n').slice(1)).toEqual(['B,1,1,1,1,,1', 'A,1,1,1,1,,'])
+  })
+
+  it('匯入面板照匯出的欄位順序說明每一欄', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '匯入 CSV' }))
+    const help = screen.getByText(/欄位依序/).textContent ?? ''
+
+    // 匯出的標題列寫「設計(天)」，說明把單位合在一起寫
+    const columns = modulesToCsv([])
+      .split(',')
+      .map(column => column.replace('(天)', ''))
+    expect(columns.filter(column => !help.includes(column))).toEqual([])
+    const positions = columns.map(column => help.indexOf(column))
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b))
+  })
+})
+
+/** 依序把活動報名頁、會員中心改版設為優先：清單變成 活動報名頁、會員中心改版、權限 API 重構 */
+async function prioritizeTwo(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+  await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+}
+
+describe('優先順序', () => {
+  it('設為優先的項目排到最前面、先拿到人力；取消優先後回到自動安排', async () => {
+    const { user } = renderApp()
+
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+
+    const gantt = screen.getByRole('region', { name: '排程甘特圖' })
+    expect(moduleNames()).toEqual(['活動報名頁', '權限 API 重構', '會員中心改版'])
+    expect(within(gantt).getAllByRole('img')[0]?.getAttribute('aria-label')).toMatch(/^活動報名頁 /)
+    expect(within(gantt).getByText('優先第 1')).toBeTruthy()
+    // 原本第 21 個工作天才完工，設成優先後第 10 個工作天（12/14）完工，總工期多 2 天
+    expect(within(gantt).getByRole('img', { name: '活動報名頁 驗收 12/11 ~ 12/14 (2d)' })).toBeTruthy()
+    expect(totalDays().getByText('23')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: '取消優先 活動報名頁' }))
+
+    expect(within(gantt).queryByText('優先第 1')).toBeNull()
+    expect(totalDays().getByText('21')).toBeTruthy()
+  })
+
+  it('優先項目之間用上移、下移調整順序', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    expect(moduleNames()).toEqual(['活動報名頁', '會員中心改版', '權限 API 重構'])
+
+    await user.click(screen.getByRole('button', { name: '上移 會員中心改版' }))
+    expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: '下移 會員中心改版' }))
+    expect(moduleNames()).toEqual(['活動報名頁', '會員中心改版', '權限 API 重構'])
+  })
+
+  it('用鍵盤設為優先、上移後，焦點留在同一個項目上', async () => {
+    const { user } = renderApp()
+
+    screen.getByRole('button', { name: '設為優先 活動報名頁' }).focus()
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '取消優先 活動報名頁' }))
+
+    await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+    screen.getByRole('button', { name: '上移 會員中心改版' }).focus()
+    await user.keyboard('{Enter}')
+    // 移到第一位後上移不能再按，焦點換到下移
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: '下移 會員中心改版' }))
+  })
+
+  it('刪除優先項目後，後面的優先項目名次往前補，其他項目仍是自動安排', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+
+    await user.click(screen.getByRole('button', { name: '刪除 活動報名頁' }))
+
+    expect(moduleNames()).toEqual(['會員中心改版', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '設為優先 權限 API 重構' })).toBeTruthy()
+  })
+
+  it('刪除其他項目時，優先項目的名次不變', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+
+    // 被刪的是緊接在優先項目後面的第一個其他項目
+    await user.click(screen.getByRole('button', { name: '刪除 權限 API 重構' }))
+
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '設為優先 會員中心改版' })).toBeTruthy()
+  })
+
+  it('載入範例或清空之後沒有優先項目，新加入的項目也不會變成優先', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+
+    await user.click(screen.getByRole('button', { name: '載入範例專案' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '載入範例' }))
+    expect(within(moduleList()).queryAllByText(/^優先第/)).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+    await user.click(screen.getByRole('button', { name: '清空全部' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '清空' }))
+    const form = screen.getByRole('form', { name: '新增工作項目' })
+    await user.type(within(form).getByLabelText('名稱'), '付款流程')
+    await user.click(within(form).getByRole('button', { name: '加入排程' }))
+
+    expect(screen.getByRole('button', { name: '設為優先 付款流程' })).toBeTruthy()
+  })
+})
+
+describe('拖曳排序', () => {
+  it('有兩個以上的優先項目才能拖曳，而且只有優先項目有把手', async () => {
+    const { user } = renderApp()
+    expect(screen.queryAllByTitle('拖曳調整優先順序')).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+    expect(screen.queryAllByTitle('拖曳調整優先順序')).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+    expect(dragHandle('活動報名頁')).toBeTruthy()
+    expect(dragHandle('會員中心改版')).toBeTruthy()
+    expect(within(moduleItem('權限 API 重構')).queryByTitle('拖曳調整優先順序')).toBeNull()
+  })
+
+  it('把優先第 2 拖到最上面：拖曳中名次跟著變，放開後照新的名次排', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 1, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 2')).toBeTruthy()
+
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+    expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+  })
+
+  it('拖曳中按 Esc 就放棄，名次不變；之後還能再拖', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 1, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+    await user.keyboard('{Escape}')
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+
+    expect(moduleNames()).toEqual(['活動報名頁', '會員中心改版', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 2')).toBeTruthy()
+
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 2, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 2, clientY: 80 })
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 2, clientY: 80 })
+    expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
+  })
+
+  it('拖曳途中用鍵盤改了優先項目，放開時當成放棄，不套用拖曳開始時算的名次', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    await user.click(screen.getByRole('button', { name: '設為優先 權限 API 重構' }))
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 330 })
+    await fireEvent.pointerMove(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 80 })
+    screen.getByRole('button', { name: '取消優先 活動報名頁' }).focus()
+    await user.keyboard('{Enter}')
+    await fireEvent.pointerUp(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 80 })
+
+    expect(moduleNames()).toEqual(['會員中心改版', '權限 API 重構', '活動報名頁'])
   })
 })
 

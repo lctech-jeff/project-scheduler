@@ -140,6 +140,16 @@
     @apply bg-holiday text-on-primary hover:bg-holiday-strong;
   }
 
+  /* 小尺寸按鈕，配色另外加（例如 btn-secondary）；要排在 .btn 後面才蓋得過它的尺寸 */
+  .btn-sm {
+    @apply min-h-6 px-2 py-0.5 text-[11px];
+  }
+
+  /* 清單項目上的圖示按鈕（上移、下移、刪除） */
+  .icon-btn {
+    @apply rounded-control text-muted enabled:hover:bg-sunken-strong enabled:hover:text-ink grid size-7 shrink-0 place-items-center disabled:opacity-30;
+  }
+
   .btn-ghost-holiday {
     @apply border-holiday-line bg-surface text-holiday-ink hover:bg-holiday-soft min-h-6 border px-2 py-0.5 text-[11px];
   }

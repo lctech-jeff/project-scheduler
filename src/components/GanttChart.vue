@@ -2,12 +2,15 @@
 import { computed } from 'vue'
 import { formatMonthDay, formatSpan } from '../domain/calendar'
 import { ROLES, type Role, type Schedule, type WorkModule } from '../domain/types'
+import PriorityBadge from './PriorityBadge.vue'
 import { STAGE_LABELS } from './roleStyles'
 
 const props = defineProps<{
   modules: WorkModule[]
   schedule: Schedule
   dates: string[]
+  /** 清單前幾個模組是優先項目，名稱前標名次 */
+  priorityCount: number
 }>()
 
 const LABEL_WIDTH = 190
@@ -72,7 +75,8 @@ const rows = computed(() =>
       ]
     })
 
-    return { id: module.id, name: module.name, height, bars }
+    const rank = index < props.priorityCount ? index + 1 : null
+    return { id: module.id, name: module.name, rank, height, bars }
   }),
 )
 </script>
@@ -80,10 +84,11 @@ const rows = computed(() =>
 <!--
   時刻表式甘特圖：表頭是深藍的工作天列，每段工作畫成一條兩端有站點的路線，
   文字標在路線上方。關鍵路徑只在詳細日程表標示，這裡不另外標。
+  overflow-anchor: none：調整優先順序時列會重排，瀏覽器若拿某一列當捲動錨點，整頁會跟著那一列捲走。
 -->
 <template>
   <div v-if="totalDays === 0" class="text-muted py-12 text-center text-xs">新增工作項目後會在這裡畫出甘特圖</div>
-  <div v-else class="border-line bg-surface overflow-x-auto border">
+  <div v-else class="border-line bg-surface overflow-x-auto border [overflow-anchor:none]">
     <div :style="{ minWidth: `${LABEL_WIDTH + totalDays * dayWidth}px` }">
       <div class="border-chrome-line bg-chrome text-on-chrome sticky top-0 z-20 flex border-b">
         <div
@@ -114,9 +119,10 @@ const rows = computed(() =>
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center border-r px-3 backdrop-blur-sm"
+          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
+          <PriorityBadge v-if="row.rank" :rank="row.rank" />
           <span class="text-ink truncate text-xs font-semibold" :title="row.name">{{ row.name }}</span>
         </div>
         <div
