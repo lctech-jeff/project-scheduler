@@ -74,7 +74,6 @@ function edgePath({ route }: GraphEdge): string {
 }
 
 type Tone = 'base' | 'on' | 'dim'
-const TONES: Tone[] = ['base', 'on', 'dim']
 // 沒有選取時的箭頭在白底上至少 3:1，看得出誰擋誰
 const STROKES: Record<Tone, string> = { base: 'stroke-ink-soft/70', on: 'stroke-primary', dim: 'stroke-line' }
 const FILLS: Record<Tone, string> = { base: 'fill-ink-soft/70', on: 'fill-primary', dim: 'fill-line' }
@@ -135,9 +134,9 @@ function revealFocused(event: FocusEvent) {
 async function finish() {
   const id = selected.value
   selected.value = null
+  if (id === null) return
   await nextTick()
-  const buttons = root.value?.querySelectorAll<HTMLElement>('[data-node-id]') ?? []
-  ;[...buttons].find(button => button.dataset.nodeId === id)?.focus()
+  root.value?.querySelector<HTMLElement>(`[data-node-id="${CSS.escape(id)}"]`)?.focus()
 }
 
 interface CheckOption {
@@ -190,7 +189,7 @@ function setBlocker(option: CheckOption, on: boolean) {
           <svg class="absolute inset-0" :width="size.width" :height="size.height" aria-hidden="true">
             <defs>
               <marker
-                v-for="tone in TONES"
+                v-for="(fill, tone) in FILLS"
                 :id="`${uid}-${tone}`"
                 :key="tone"
                 viewBox="0 0 8 8"
@@ -201,7 +200,7 @@ function setBlocker(option: CheckOption, on: boolean) {
                 markerUnits="userSpaceOnUse"
                 orient="auto"
               >
-                <path d="M 0 0 L 8 4 L 0 8 z" :class="FILLS[tone]" />
+                <path d="M 0 0 L 8 4 L 0 8 z" :class="fill" />
               </marker>
             </defs>
             <path
