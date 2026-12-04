@@ -1,12 +1,15 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/vue'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import { STORAGE_KEY } from './domain/storage'
 
 const TODAY = '2026-12-03' // 週四
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+})
 
 function memoryStorage() {
   const data = new Map<string, string>()
@@ -44,6 +47,20 @@ function moduleItem(name: string) {
 
 function totalDays() {
   return within(screen.getByRole('group', { name: '預估總工作天' }))
+}
+
+/** happy-dom 不排版，位置一律是 0：改成模組清單在 y=100～500，清單項目依序高 100、間隔 10 */
+function stubListLayout() {
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+    const index = [...document.querySelectorAll('[data-module-id]')].indexOf(this)
+    return index === -1
+      ? DOMRect.fromRect({ x: 0, y: 100, width: 320, height: 400 })
+      : DOMRect.fromRect({ x: 0, y: 100 + index * 110, width: 320, height: 100 })
+  })
+}
+
+function dragHandle(name: string) {
+  return within(moduleItem(name)).getByTitle('拖曳調整優先順序')
 }
 
 describe('第一次開啟', () => {
@@ -223,6 +240,45 @@ describe('優先順序', () => {
     expect(moduleNames()).toEqual(['會員中心改版', '權限 API 重構'])
     expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
     expect(screen.getByRole('button', { name: '設為優先 權限 API 重構' })).toBeTruthy()
+  })
+})
+
+describe('拖曳排序', () => {
+  it('沒有優先項目時，把項目拖到清單上方設為優先第 1：拖曳中提示放開後的結果', async () => {
+    renderApp()
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 1, clientY: 350 })
+    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 340 })
+    expect(screen.getByText('放回原位')).toBeTruthy()
+    expect(screen.getByText('放到這裡設為優先')).toBeTruthy()
+
+    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+    expect(screen.getByText('優先第 1')).toBeTruthy()
+
+    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+    expect(moduleNames()).toEqual(['活動報名頁', '權限 API 重構', '會員中心改版'])
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 1')).toBeTruthy()
+    expect(totalDays().getByText('23')).toBeTruthy()
+    expect(screen.queryByText('放到這裡設為優先')).toBeNull()
+  })
+
+  it('拖曳中按 Esc 就放棄，清單不變；之後還能再拖', async () => {
+    const { user } = renderApp()
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 1, clientY: 350 })
+    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+    await user.keyboard('{Escape}')
+    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+
+    expect(screen.queryByText('優先第 1')).toBeNull()
+    expect(moduleNames()).toEqual(['權限 API 重構', '會員中心改版', '活動報名頁'])
+
+    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 2, clientY: 350 })
+    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 2, clientY: 80 })
+    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 2, clientY: 80 })
+    expect(moduleNames()).toEqual(['活動報名頁', '權限 API 重構', '會員中心改版'])
   })
 })
 
