@@ -128,7 +128,8 @@ function runImport() {
       <label :for="csvId" class="text-caution-ink block text-[11px] font-semibold">CSV 內容</label>
       <p class="text-caution-ink/80 text-[11px]">
         可直接貼上 Google Sheets
-        複製的表格。欄位依序：名稱、設計、後端、前端、QA（天）、前置阻擋（填名稱，多項用分號分隔）。
+        複製的表格。欄位依序：模組名稱、設計、後端、前端、QA（天）、前置阻擋（填名稱，多項用分號分隔）、優先順序（填
+        1、2、3…，留空代表不設優先）。
       </p>
       <textarea :id="csvId" v-model="csvText" rows="4" class="field w-full font-mono text-xs"></textarea>
       <p v-if="importError" role="alert" class="text-critical-ink text-xs font-medium">{{ importError }}</p>
