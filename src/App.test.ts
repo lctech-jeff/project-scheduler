@@ -228,7 +228,10 @@ describe('前置阻擋關係', () => {
     // 用滑鼠選取時焦點留在原地，畫面不跳動
     expect(document.activeElement).toBe(node)
     // 會員中心經由登入頁在等帳號 API，帳號 API 再等它就循環了
-    expect(blockerCheckbox('要等這些項目完成（前置）', '會員中心 會循環').disabled).toBe(true)
+    const looping = blockerCheckbox('要等這些項目完成（前置）', '會員中心')
+    expect(looping.disabled).toBe(true)
+    expect(looping.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(looping.getAttribute('aria-describedby')!)?.textContent).toBe('會循環')
     expect(blockerCheckbox('要等這些項目完成（前置）', '活動頁').disabled).toBe(false)
 
     await user.click(blockerCheckbox('這些項目在等它（下游）', '登入頁'))
