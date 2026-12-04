@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { computeSchedule, findBlockerCycle, summarizeWorkload, wouldCreateCycle } from './schedule'
-import type { Capacity, DependencyMode, Role, Schedule, WorkModule } from './types'
+import { ROLES, type Capacity, type DependencyMode, type Role, type Schedule, type WorkModule } from './types'
 
 type Days = [design: number, be: number, fe: number, qa: number]
 
@@ -11,8 +11,13 @@ function mod(id: string, [design, be, fe, qa]: Days, blockers: string[] = []): W
 const ONE: Capacity = { design: 1, be: 1, fe: 1, qa: 1 }
 const AMPLE: Capacity = { design: 9, be: 9, fe: 9, qa: 9 }
 
-function run(modules: WorkModule[], capacity: Capacity = AMPLE, mode: DependencyMode = 'fast_track'): Schedule {
-  const outcome = computeSchedule(modules, { capacity, mode })
+function run(
+  modules: WorkModule[],
+  capacity: Capacity = AMPLE,
+  mode: DependencyMode = 'fast_track',
+  priorityCount = 0,
+): Schedule {
+  const outcome = computeSchedule(modules, { capacity, mode, priorityCount })
   if (!outcome.ok) throw new Error(`unexpected cycle: ${outcome.cycle.join(' → ')}`)
   return outcome.schedule
 }
@@ -21,6 +26,46 @@ function span(schedule: Schedule, id: string, role: Role): [number, number] {
   const found = schedule.modules.find(m => m.id === id)
   if (!found) throw new Error(`no module ${id}`)
   return [found.spans[role].start, found.spans[role].end]
+}
+
+/** 模組最後一個階段在第幾個工作天結束 */
+function finish(schedule: Schedule, id: string): number {
+  return Math.max(...ROLES.map(role => span(schedule, id, role)[1]))
+}
+
+/**
+ * 固定種子的隨機專案：3–8 個模組，每個階段 1/4 機率略過、其他 1–8 天，
+ * 每個模組 1/4 機率被先產生的模組擋住，產生後打亂清單順序；各角色 1–2 人，1/5 是嚴格瀑布流。
+ */
+function randomProjects(seed: number, count: number) {
+  let state = seed
+  // mulberry32
+  const random = () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+  const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1))
+  const days = () => (random() < 0.25 ? 0 : int(1, 8))
+
+  return Array.from({ length: count }, () => {
+    const size = int(3, 8)
+    const modules = Array.from({ length: size }, (_, i) =>
+      mod(
+        `m${i}`,
+        [days(), days(), days(), days()],
+        Array.from({ length: i }, (_blocker, j) => `m${j}`).filter(() => random() < 0.25),
+      ),
+    )
+    const shuffled = modules
+      .map(m => ({ m, key: random() }))
+      .toSorted((a, b) => a.key - b.key)
+      .map(({ m }) => m)
+    const capacity: Capacity = { design: int(1, 2), be: int(1, 2), fe: int(1, 2), qa: int(1, 2) }
+    const mode: DependencyMode = random() < 0.8 ? 'fast_track' : 'strict'
+    return { modules: shuffled, capacity, mode }
+  })
 }
 
 describe('computeSchedule：單一模組的階段順序', () => {
@@ -121,6 +166,58 @@ describe('computeSchedule：搶人力的優先順序', () => {
     const s = run([mod('A', [3, 4, 0, 0]), mod('B', [0, 5, 5, 6]), mod('C', [0, 4, 6, 1], ['A'])], ONE)
 
     expect(s.totalDays).toBe(19)
+  })
+})
+
+describe('computeSchedule：指定優先', () => {
+  it('優先項目在人力不足時先拿到人力，即使浮時比較大', () => {
+    // 跟「浮時較小的先排」同一組資料：A 有浮時，設成優先後換 A 先排
+    const s = run([mod('A', [0, 3, 0, 0]), mod('B', [0, 3, 0, 5])], ONE, 'fast_track', 1)
+
+    expect(span(s, 'A', 'be')).toEqual([0, 3])
+    expect(span(s, 'B', 'be')).toEqual([3, 6])
+  })
+
+  it('優先項目之間照清單順序，不看浮時', () => {
+    // 兩個都設成優先：排在前面的 A 先拿到後端人力，即使 B 是關鍵路徑
+    const s = run([mod('A', [0, 3, 0, 0]), mod('B', [0, 3, 0, 5])], ONE, 'fast_track', 2)
+
+    expect(span(s, 'A', 'be')).toEqual([0, 3])
+  })
+
+  it('擋住優先項目的前置項目跟著提前，優先項目不會卡在等它', () => {
+    // X 優先、要等 A 的後端。A 沒設優先，若不跟著提前，浮時較小的 C 會先搶走唯一的後端人力
+    const s = run(
+      [mod('X', [0, 2, 0, 0], ['A']), mod('A', [0, 3, 0, 0]), mod('C', [0, 3, 0, 10])],
+      { ...AMPLE, be: 1 },
+      'fast_track',
+      1,
+    )
+
+    expect(span(s, 'A', 'be')).toEqual([0, 3])
+    expect(span(s, 'X', 'be')).toEqual([3, 5])
+  })
+
+  it('兩種排法取優先項目較早完工的那種，總工期其次', () => {
+    // 照規格排序總工期 14 天，但優先的 D 第 14 天才完工；0 天節點先排的總工期 15 天，D 第 12 天就完工
+    const s = run(
+      [mod('D', [0, 0, 1, 1], ['B', 'C']), mod('A', [0, 2, 4, 3]), mod('C', [4, 0, 4, 1]), mod('B', [1, 5, 0, 4])],
+      { design: 2, be: 2, fe: 2, qa: 1 },
+      'fast_track',
+      1,
+    )
+
+    expect(finish(s, 'D')).toBe(12)
+    expect(s.totalDays).toBe(15)
+  })
+
+  it('排第一的優先項目，完工不會比沒指定優先時晚', () => {
+    const later = randomProjects(20261204, 300).filter(({ modules, capacity, mode }) => {
+      const top = modules[0]!.id
+      return finish(run(modules, capacity, mode, 1), top) > finish(run(modules, capacity, mode), top)
+    })
+
+    expect(later).toEqual([])
   })
 })
 
