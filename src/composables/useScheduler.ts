@@ -121,10 +121,15 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     placeInOrder(id, false, 0)
   }
 
+  /** 優先項目移到第 position 名（從 0 起算），超出範圍就排第一或最後；不是優先項目時不動 */
+  function movePriorityTo(id: string, position: number) {
+    const index = state.modules.findIndex(m => m.id === id)
+    if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, position)
+  }
+
   /** 優先項目往前（-1）或往後（1）移一位 */
   function movePriority(id: string, offset: -1 | 1) {
-    const index = state.modules.findIndex(m => m.id === id)
-    if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, index + offset)
+    movePriorityTo(id, state.modules.findIndex(m => m.id === id) + offset)
   }
 
   function setCapacity(role: Role, value: number) {
@@ -186,10 +191,10 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     setDuration,
     addBlocker,
     removeBlocker,
-    placeInOrder,
     prioritize,
     deprioritize,
     movePriority,
+    movePriorityTo,
     setCapacity,
     setStartDate,
     addHoliday,

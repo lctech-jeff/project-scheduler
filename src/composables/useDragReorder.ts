@@ -1,84 +1,48 @@
-import { onBeforeUnmount, shallowRef, type Ref } from 'vue'
+import { nextTick, onBeforeUnmount, shallowRef, type Ref } from 'vue'
 
-/** 上下緣的 y（視窗座標） */
+/** 上下緣的 y，以清單內容的頂端為 0：清單捲動時不會變 */
 export interface Box {
   top: number
   bottom: number
 }
 
-/** 排進優先區或其他區的第 position 個（從 0 起算），跟 placeModule 的參數一樣 */
-export interface Placement {
-  prioritized: boolean
-  position: number
-}
-
-/** 拖曳當下的版面：清單看得到的範圍、依清單順序的每個項目、優先項目數，以及拖曳中的是第幾個 */
+/** 拖曳開始時量的版面：依清單順序的每個優先項目，以及拖曳中的是第幾個 */
 export interface DragGeometry {
-  list: Box
   items: Box[]
-  priorityCount: number
   dragged: number
 }
 
-const middle = (box: Box) => (box.top + box.bottom) / 2
-
-/**
- * 清單裡缺了哪一區：沒有優先項目時，優先區在清單上方；全部都是優先項目時，其他項目區在清單下方。
- * 兩區都有項目時回傳 null，以兩區之間的分隔線為界。
- */
-export function outsideZone({ items, priorityCount }: DragGeometry): 'above' | 'below' | null {
-  if (priorityCount === 0) return 'above'
-  if (priorityCount === items.length) return 'below'
-  return null
+/** 拖曳中的樣子：放開後排第幾，以及每個優先項目的位移與名次（依原本的順序，名次從 0 起算） */
+export interface DragLayout {
+  position: number
+  offsets: number[]
+  ranks: number[]
 }
 
 /**
- * 指標在 y 放開時，拖曳中的項目要排到哪裡；跟原本一樣時回傳 null。
+ * 拖曳中的卡片上緣想移到 top 時，放開後排第幾，以及每個優先項目要畫在哪裡。
  *
- * 優先項目與其他項目以分隔線為界；缺了其中一區時，以清單上緣或下緣為界（見 outsideZone）。
- * 分界以上照指標在其他優先項目中線的上下決定名次。分界以下的其他項目之間沒有順序：
- * 原本是優先的排到其他項目的第一個（跟按「取消優先」一樣），原本就不是的放回原位。
- * 這樣拖曳做得到的事，按鈕都做得到，用鍵盤的人不會少一種操作。
+ * 卡片中線一進入相鄰的項目，那個項目就讓位或補位，不必等卡片整張蓋住它；
+ * 超出範圍就排第一或最後，不會取消優先。卡片跟著指標，但不超出優先項目的範圍；
+ * 其他項目讓位或補位的距離是卡片高度加上項目間距。
  */
-export function dropPlacement(y: number, geometry: DragGeometry): Placement | null {
-  const { list, items, priorityCount, dragged } = geometry
-  const from: Placement =
-    dragged < priorityCount
-      ? { prioritized: true, position: dragged }
-      : { prioritized: false, position: dragged - priorityCount }
-  const zone = outsideZone(geometry)
-  const boundary =
-    zone === 'above'
-      ? list.top
-      : zone === 'below'
-        ? list.bottom
-        : (items[priorityCount - 1]!.bottom + items[priorityCount]!.top) / 2
-  const to: Placement =
-    y < boundary
-      ? {
-          prioritized: true,
-          position: items.filter((box, index) => index < priorityCount && index !== dragged && middle(box) < y).length,
-        }
-      : { prioritized: false, position: from.prioritized ? 0 : from.position }
-  return to.prioritized === from.prioritized && to.position === from.position ? null : to
-}
-
-/**
- * 插入線的 y：畫在放開後同一區下一個項目的上方，排在該區最後時畫在前一個項目的下方；gap 是項目間距。
- * 要排進的那一區沒有其他項目時回傳 null，由清單外的提示區標示。
- */
-export function dropLine(
-  { prioritized, position }: Placement,
-  { items, priorityCount, dragged }: DragGeometry,
-  gap: number,
-): number | null {
-  const others = items.filter((_, index) => index !== dragged)
-  const count = dragged < priorityCount ? priorityCount - 1 : priorityCount
-  const group = prioritized ? others.slice(0, count) : others.slice(count)
-  const next = group[position]
-  if (next) return next.top - gap / 2
-  const previous = group[position - 1]
-  return previous ? previous.bottom + gap / 2 : null
+export function dragLayout(top: number, { items, dragged }: DragGeometry): DragLayout {
+  const box = items[dragged]!
+  const height = box.bottom - box.top
+  const center = top + height / 2
+  // 排在卡片前面的：上面還沒被中線進入的項目，加上下面已經被中線進入的項目
+  const position = items.filter((item, index) =>
+    index < dragged ? item.bottom <= center : index > dragged && item.top < center,
+  ).length
+  const gap = items.length > 1 ? items[1]!.top - items[0]!.bottom : 0
+  const ranks = items.map((_, index) => {
+    if (index === dragged) return position
+    const rest = index < dragged ? index : index - 1
+    return rest < position ? rest : rest + 1
+  })
+  const clamped = Math.min(Math.max(top, items[0]!.top), items.at(-1)!.bottom - height)
+  const offsets = ranks.map((rank, index) => (index === dragged ? clamped - box.top : (rank - index) * (height + gap)))
+  return { position, offsets, ranks }
 }
 
 /** 指標移動超過這個距離（px）才開始拖曳：只點一下把手不會有任何變化 */
@@ -86,21 +50,12 @@ const DRAG_THRESHOLD = 4
 /** 指標離清單或視窗上下緣這麼近（px）時自動捲動，越靠近越快 */
 const SCROLL_EDGE = 40
 const MAX_SCROLL_STEP = 16
-/** 清單項目的間距（px），跟 ModuleList 清單的 space-y-2.5 一致 */
-const ITEM_GAP = 10
+/** 放開或放棄後滑到定位的時間（ms），跟 ModuleList 讓位的 duration-200 一致 */
+const SETTLE_MS = 200
 
-/** 拖曳中要畫在畫面上的東西 */
-export interface DragPreview {
+/** 拖曳中要畫在畫面上的東西：拖曳中的項目，以及 dragLayout 算出的位移與名次 */
+export interface DragPreview extends DragLayout {
   id: string
-  /** 放開後的位置；null 代表放回原位 */
-  placement: Placement | null
-  /** 插入線在清單內容裡的 y */
-  lineTop: number | null
-  /** 清單外要顯示的放置區，見 outsideZone */
-  zone: ReturnType<typeof outsideZone>
-  /** 指標位置，提示文字跟著它 */
-  x: number
-  y: number
 }
 
 function edgeStep(y: number, top: number, bottom: number): number {
@@ -110,67 +65,82 @@ function edgeStep(y: number, top: number, bottom: number): number {
   return 0
 }
 
-function boxOf(element: Element): Box {
-  const rect = element.getBoundingClientRect()
-  return { top: rect.top, bottom: rect.bottom }
+/** 清單內容的頂端在視窗裡的 y */
+function contentOrigin(list: HTMLElement): number {
+  return list.getBoundingClientRect().top - list.scrollTop
 }
 
+const moduleElements = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[data-module-id]')]
+
 /**
- * 用把手拖曳清單項目（帶 data-module-id 的元素）調整優先順序。
- * 把手的 pointerdown 交給 start，之後的指標事件由把手捕捉；放開時呼叫 place，
- * 按 Esc、指標被系統取消或元件卸載時放棄這次拖曳。版面每次都重新量，捲動後也對得上。
+ * 用把手拖曳優先項目（清單最前面、帶 data-module-id 的元素）調整名次。
+ * 把手的 pointerdown 交給 start，之後的指標事件由把手捕捉。拖曳中的卡片跟著指標，其他優先項目讓位；
+ * 放開時呼叫 place，按 Esc 或指標被系統取消時放棄，兩種都讓卡片從畫面上的位置滑到定位。
  */
 export function useDragReorder(options: {
   list: Ref<HTMLElement | undefined>
   priorityCount: () => number
-  place: (id: string, placement: Placement) => void
+  place: (id: string, position: number) => void
 }) {
   const preview = shallowRef<DragPreview | null>(null)
   let session: {
     id: string
     pointerId: number
     handle: HTMLElement
+    /** 拖曳開始時量的版面：拖曳中項目會位移，不能再量 */
+    geometry: DragGeometry
+    /** 指標按下的位置與卡片上緣的距離 */
+    grab: number
     startY: number
-    x: number
     y: number
     active: boolean
   } | null = null
   let frame = 0
+  /** 還在跑的滑到定位動畫 */
+  let settling: Animation[] = []
 
-  function geometry(id: string): DragGeometry | null {
-    const list = options.list.value
-    if (!list) return null
-    const elements = [...list.querySelectorAll<HTMLElement>('[data-module-id]')]
+  /** 優先項目的版面；拖曳的不是優先項目時回傳 null */
+  function measure(list: HTMLElement, id: string): DragGeometry | null {
+    const elements = moduleElements(list).slice(0, options.priorityCount())
     const dragged = elements.findIndex(element => element.dataset.moduleId === id)
     if (dragged === -1) return null
-    return { list: boxOf(list), items: elements.map(boxOf), priorityCount: options.priorityCount(), dragged }
+    const origin = contentOrigin(list)
+    const items = elements.map(element => {
+      const rect = element.getBoundingClientRect()
+      return { top: rect.top - origin, bottom: rect.bottom - origin }
+    })
+    return { items, dragged }
+  }
+
+  function currentLayout(): DragLayout | null {
+    const list = options.list.value
+    if (!session || !list) return null
+    return dragLayout(session.y - contentOrigin(list) - session.grab, session.geometry)
   }
 
   function refresh() {
-    const list = options.list.value
-    const current = session && geometry(session.id)
-    if (!session || !list || !current) return teardown()
-    const placement = dropPlacement(session.y, current)
-    const line = placement && dropLine(placement, current, ITEM_GAP)
-    preview.value = {
-      id: session.id,
-      placement,
-      lineTop: line === null ? null : line - current.list.top + list.scrollTop,
-      zone: outsideZone(current),
-      x: session.x,
-      y: session.y,
-    }
+    const layout = currentLayout()
+    if (!session || !layout) return teardown()
+    preview.value = { id: session.id, ...layout }
   }
 
-  /** 指標靠近清單看得到的上下緣時捲動清單，清單捲到底了再捲動整頁；有捲動就回傳 true */
+  /**
+   * 指標靠近清單看得到的上下緣時捲動清單，清單捲到底了再捲動整頁；有捲動就回傳 true。
+   * 優先項目在那個方向已經整段看得到時不捲：再捲只會捲到不能放的地方。
+   */
   function autoScroll(): boolean {
     const list = options.list.value
     if (!session || !list) return false
     const rect = list.getBoundingClientRect()
-    const listStep = edgeStep(session.y, Math.max(rect.top, 0), Math.min(rect.bottom, window.innerHeight))
-    if (listStep === 0) return false
+    const top = Math.max(rect.top, 0)
+    const bottom = Math.min(rect.bottom, window.innerHeight)
+    const step = edgeStep(session.y, top, bottom)
+    const origin = rect.top - list.scrollTop
+    const { items } = session.geometry
+    const hidden = step < 0 ? origin + items[0]!.top < top : origin + items.at(-1)!.bottom > bottom
+    if (step === 0 || !hidden) return false
     const listBefore = list.scrollTop
-    list.scrollTop += listStep
+    list.scrollTop += step
     if (list.scrollTop !== listBefore) return true
     const pageBefore = window.scrollY
     window.scrollBy(0, edgeStep(session.y, 0, window.innerHeight))
@@ -184,7 +154,6 @@ export function useDragReorder(options: {
 
   function onMove(event: PointerEvent) {
     if (!session || event.pointerId !== session.pointerId) return
-    session.x = event.clientX
     session.y = event.clientY
     if (!session.active) {
       if (Math.abs(event.clientY - session.startY) < DRAG_THRESHOLD) return
@@ -197,21 +166,61 @@ export function useDragReorder(options: {
 
   function onUp(event: PointerEvent) {
     if (!session || event.pointerId !== session.pointerId) return
-    const { id, active } = session
-    const current = active ? geometry(id) : null
-    const placement = current && dropPlacement(event.clientY, current)
-    teardown()
-    if (placement) options.place(id, placement)
+    if (!session.active) return teardown()
+    session.y = event.clientY
+    const layout = currentLayout()
+    const { id, geometry } = session
+    settle(layout && layout.position !== geometry.dragged ? () => options.place(id, layout.position) : undefined)
   }
 
-  function onPointerCancel(event: PointerEvent) {
-    if (event.pointerId === session?.pointerId) teardown()
+  function onCancel(event: PointerEvent) {
+    if (event.pointerId === session?.pointerId) settle()
   }
 
   function onKeydown(event: KeyboardEvent) {
     if (event.key !== 'Escape') return
     event.preventDefault()
+    settle()
+  }
+
+  /**
+   * 結束拖曳並套用 change（放棄時不傳）。先記下每個項目在畫面上的位置，收掉拖曳中的樣子，
+   * 等清單重畫後，讓位置變了的項目從記下的位置滑到新位置；拖曳中的卡片同時放下陰影。
+   */
+  function settle(change?: () => void) {
+    const list = options.list.value
+    const id = session?.id
+    const elements = list ? moduleElements(list) : []
+    const before = new Map(elements.map(element => [element.dataset.moduleId, element.getBoundingClientRect().top]))
+    const lifted = elements.find(element => element.dataset.moduleId === id)
+    const shadow = lifted ? getComputedStyle(lifted).boxShadow : 'none'
     teardown()
+    change?.()
+    if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    void nextTick(() => {
+      for (const element of moduleElements(list)) {
+        const from = before.get(element.dataset.moduleId)
+        if (from === undefined) continue
+        const offset = from - element.getBoundingClientRect().top
+        const frames =
+          element === lifted
+            ? [
+                // 拖曳中的卡片蓋在其他項目上面滑回去
+                { transform: `translateY(${offset}px)`, boxShadow: shadow, zIndex: 10 },
+                { transform: 'none', boxShadow: 'none', zIndex: 10 },
+              ]
+            : [{ transform: `translateY(${offset}px)` }, { transform: 'none' }]
+        if (element === lifted || Math.abs(offset) >= 1) {
+          settling.push(element.animate(frames, { duration: SETTLE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' }))
+        }
+      }
+    })
+  }
+
+  /** 直接跳到動畫終點 */
+  function stopSettling() {
+    for (const animation of settling) animation.finish()
+    settling = []
   }
 
   function teardown() {
@@ -219,8 +228,8 @@ export function useDragReorder(options: {
       const { handle, pointerId } = session
       handle.removeEventListener('pointermove', onMove)
       handle.removeEventListener('pointerup', onUp)
-      handle.removeEventListener('pointercancel', onPointerCancel)
-      handle.removeEventListener('lostpointercapture', onPointerCancel)
+      handle.removeEventListener('pointercancel', onCancel)
+      handle.removeEventListener('lostpointercapture', onCancel)
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
     }
     session = null
@@ -230,27 +239,36 @@ export function useDragReorder(options: {
   }
 
   function start(event: PointerEvent, id: string) {
-    if (session || event.button !== 0) return
+    const list = options.list.value
+    if (session || event.button !== 0 || !list) return
+    // 上一次的滑到定位動畫還沒跑完時，量到的位置會偏掉
+    stopSettling()
+    const geometry = measure(list, id)
+    if (!geometry) return
     // 不讓按下把手時選到文字或移動焦點
     event.preventDefault()
     const handle = event.currentTarget as HTMLElement
     handle.setPointerCapture(event.pointerId)
     handle.addEventListener('pointermove', onMove)
     handle.addEventListener('pointerup', onUp)
-    handle.addEventListener('pointercancel', onPointerCancel)
-    handle.addEventListener('lostpointercapture', onPointerCancel)
+    handle.addEventListener('pointercancel', onCancel)
+    handle.addEventListener('lostpointercapture', onCancel)
     session = {
       id,
       pointerId: event.pointerId,
       handle,
+      geometry,
+      grab: event.clientY - contentOrigin(list) - geometry.items[geometry.dragged]!.top,
       startY: event.clientY,
-      x: event.clientX,
       y: event.clientY,
       active: false,
     }
   }
 
-  onBeforeUnmount(teardown)
+  onBeforeUnmount(() => {
+    teardown()
+    stopSettling()
+  })
 
   return { preview, start }
 }
