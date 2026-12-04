@@ -260,6 +260,35 @@ describe('優先順序', () => {
     expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
     expect(screen.getByRole('button', { name: '設為優先 權限 API 重構' })).toBeTruthy()
   })
+
+  it('刪除其他項目時，優先項目的名次不變', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+
+    // 被刪的是緊接在優先項目後面的第一個其他項目
+    await user.click(screen.getByRole('button', { name: '刪除 權限 API 重構' }))
+
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 1')).toBeTruthy()
+    expect(screen.getByRole('button', { name: '設為優先 會員中心改版' })).toBeTruthy()
+  })
+
+  it('載入範例或清空之後沒有優先項目，新加入的項目也不會變成優先', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+
+    await user.click(screen.getByRole('button', { name: '載入範例專案' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '載入範例' }))
+    expect(within(moduleList()).queryAllByText(/^優先第/)).toEqual([])
+
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+    await user.click(screen.getByRole('button', { name: '清空全部' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '清空' }))
+    const form = screen.getByRole('form', { name: '新增工作項目' })
+    await user.type(within(form).getByLabelText('名稱'), '付款流程')
+    await user.click(within(form).getByRole('button', { name: '加入排程' }))
+
+    expect(screen.getByRole('button', { name: '設為優先 付款流程' })).toBeTruthy()
+  })
 })
 
 describe('拖曳排序', () => {
