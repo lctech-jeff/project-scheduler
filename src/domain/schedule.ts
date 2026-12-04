@@ -11,8 +11,9 @@ import {
 
 /**
  * 排程引擎：每個模組拆成設計、後端、前端、QA 四個子任務，
- * 先用 CPM 算出不考慮人力時的浮時（決定關鍵路徑與搶人力的優先順序），
- * 再用 Serial SGS 依各角色人力上限排進「第幾個工作天」。換算成日曆日期交給 calendar.ts。
+ * 先用 CPM 算出不考慮人力時的浮時（決定關鍵路徑與搶人力的順序），
+ * 再用 Serial SGS 依各角色人力上限排進「第幾個工作天」：使用者指定的優先項目先排，其他照浮時。
+ * 換算成日曆日期交給 calendar.ts。
  */
 
 interface Task {
@@ -183,15 +184,40 @@ function totalFloat(tasks: Task[]): Map<string, number> {
   return float
 }
 
+/**
+ * 優先名次：清單前 priorityCount 個模組依序是 0、1、2…，其他模組都是 modules.length，交給浮時決定。
+ * 優先模組的前置阻擋（一路往上追）跟著拿到它的名次，不然優先模組會卡在等沒排上的前置模組。
+ */
+function priorityRanks(modules: WorkModule[], priorityCount: number): Map<string, number> {
+  const byId = new Map(modules.map(m => [m.id, m]))
+  const rank = new Map(modules.map(m => [m.id, modules.length]))
+  modules.slice(0, priorityCount).forEach((module, index) => {
+    const stack = [module.id]
+    while (stack.length > 0) {
+      const id = stack.pop()!
+      if (!byId.has(id) || rank.get(id)! <= index) continue
+      rank.set(id, index)
+      stack.push(...byId.get(id)!.blockers)
+    }
+  })
+  return rank
+}
+
 type TaskTimes = Map<string, { start: number; end: number }>
 
 /**
- * Serial SGS：每輪從「前置都已排定」的任務中，依 最小浮時 → 最短工期 → 清單順序 挑一個，
+ * Serial SGS：每輪從「前置都已排定」的任務中，依 優先名次 → 最小浮時 → 最短工期 → 清單順序 挑一個，
  * 排進最早一段連續 dur 個工作天、該角色每天都還有人力的區間。
  * zeroFirst 時，0 天（略過）的任務一就緒就先排：它不占人力、時間只取決於前置任務，
  * 先排掉才不會因為自己浮時大而晚排，擋住接在後面的關鍵任務。
  */
-function serialSchedule(tasks: Task[], float: Map<string, number>, capacity: Capacity, zeroFirst: boolean): TaskTimes {
+function serialSchedule(
+  tasks: Task[],
+  float: Map<string, number>,
+  rank: Map<string, number>,
+  capacity: Capacity,
+  zeroFirst: boolean,
+): TaskTimes {
   const scheduled = new Map<string, { start: number; end: number }>()
   const usage: Record<Role, number[]> = { design: [], be: [], fe: [], qa: [] }
 
@@ -203,6 +229,7 @@ function serialSchedule(tasks: Task[], float: Map<string, number>, capacity: Cap
     eligible.sort(
       (a, b) =>
         (zeroFirst ? Number(a.dur > 0) - Number(b.dur > 0) : 0) ||
+        rank.get(a.modId)! - rank.get(b.modId)! ||
         float.get(a.key)! - float.get(b.key)! ||
         a.dur - b.dur,
     )
@@ -234,19 +261,34 @@ function makespan(times: TaskTimes): number {
   return Math.max(0, ...[...times.values()].map(t => t.end))
 }
 
+function moduleFinish(times: TaskTimes, modId: string): number {
+  return Math.max(...ROLES.map(role => times.get(taskKey(modId, role))!.end))
+}
+
+/** 依序比較，第一個不同的數字決定先後 */
+function compareInOrder(a: number[], b: number[]): number {
+  const index = a.findIndex((value, i) => value !== b[i])
+  return index === -1 ? 0 : a[index]! - b[index]!
+}
+
+/** priorityCount：清單前幾個模組是使用者指定的優先項目，依清單順序先排；預設 0，全部照浮時排 */
 export function computeSchedule(
   modules: WorkModule[],
-  options: { capacity: Capacity; mode: DependencyMode },
+  options: { capacity: Capacity; mode: DependencyMode; priorityCount?: number },
 ): ScheduleOutcome {
   const cycle = findBlockerCycle(modules)
   if (cycle) return { ok: false, cycle }
 
   const tasks = buildTasks(modules, options.mode)
   const float = totalFloat(tasks)
-  // 兩種排法都是啟發式，各有排得比較短的情況：取總工期較短的，同樣長時用規格的排序
-  const byRule = serialSchedule(tasks, float, options.capacity, false)
-  const zeroFirst = serialSchedule(tasks, float, options.capacity, true)
-  const scheduled = makespan(zeroFirst) < makespan(byRule) ? zeroFirst : byRule
+  const priorityCount = options.priorityCount ?? 0
+  const rank = priorityRanks(modules, priorityCount)
+  const byRule = serialSchedule(tasks, float, rank, options.capacity, false)
+  const zeroFirst = serialSchedule(tasks, float, rank, options.capacity, true)
+  // 兩種排法都是啟發式，各有排得比較好的情況：優先項目依序較早完工的勝出，再比總工期，都一樣時用規格的排序
+  const priorityIds = modules.slice(0, priorityCount).map(m => m.id)
+  const score = (times: TaskTimes) => [...priorityIds.map(id => moduleFinish(times, id)), makespan(times)]
+  const scheduled = compareInOrder(score(zeroFirst), score(byRule)) < 0 ? zeroFirst : byRule
   const durationOf = new Map(tasks.map(t => [t.key, t.dur]))
 
   const scheduleModules: ModuleSchedule[] = modules.map(m => {
