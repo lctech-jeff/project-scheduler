@@ -243,42 +243,58 @@ describe('優先順序', () => {
   })
 })
 
+/** 依序把活動報名頁、會員中心改版設為優先：清單變成 活動報名頁、會員中心改版、權限 API 重構 */
+async function prioritizeTwo(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+  await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+}
+
 describe('拖曳排序', () => {
-  it('沒有優先項目時，把項目拖到清單上方設為優先第 1：拖曳中提示放開後的結果', async () => {
-    renderApp()
-    stubListLayout()
+  it('有兩個以上的優先項目才能拖曳，而且只有優先項目有把手', async () => {
+    const { user } = renderApp()
+    expect(screen.queryAllByTitle('拖曳調整優先順序')).toEqual([])
 
-    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 1, clientY: 350 })
-    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 340 })
-    expect(screen.getByText('放回原位')).toBeTruthy()
-    expect(screen.getByText('放到這裡設為優先')).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+    expect(screen.queryAllByTitle('拖曳調整優先順序')).toEqual([])
 
-    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
-    expect(screen.getByText('優先第 1')).toBeTruthy()
-
-    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
-    expect(moduleNames()).toEqual(['活動報名頁', '權限 API 重構', '會員中心改版'])
-    expect(within(moduleItem('活動報名頁')).getByText('優先第 1')).toBeTruthy()
-    expect(totalDays().getByText('23')).toBeTruthy()
-    expect(screen.queryByText('放到這裡設為優先')).toBeNull()
+    await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+    expect(dragHandle('活動報名頁')).toBeTruthy()
+    expect(dragHandle('會員中心改版')).toBeTruthy()
+    expect(within(moduleItem('權限 API 重構')).queryByTitle('拖曳調整優先順序')).toBeNull()
   })
 
-  it('拖曳中按 Esc 就放棄，清單不變；之後還能再拖', async () => {
+  it('把優先第 2 拖到最上面：拖曳中名次跟著變，放開後照新的名次排', async () => {
     const { user } = renderApp()
+    await prioritizeTwo(user)
     stubListLayout()
 
-    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 1, clientY: 350 })
-    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 1, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+    expect(within(moduleItem('活動報名頁')).getByText('優先第 2')).toBeTruthy()
+
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
+    expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 1')).toBeTruthy()
+  })
+
+  it('拖曳中按 Esc 就放棄，名次不變；之後還能再拖', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 1, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
     await user.keyboard('{Escape}')
-    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 1, clientY: 80 })
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 1, clientY: 80 })
 
-    expect(screen.queryByText('優先第 1')).toBeNull()
-    expect(moduleNames()).toEqual(['權限 API 重構', '會員中心改版', '活動報名頁'])
+    expect(moduleNames()).toEqual(['活動報名頁', '會員中心改版', '權限 API 重構'])
+    expect(within(moduleItem('會員中心改版')).getByText('優先第 2')).toBeTruthy()
 
-    await fireEvent.pointerDown(dragHandle('活動報名頁'), { pointerId: 2, clientY: 350 })
-    await fireEvent.pointerMove(dragHandle('活動報名頁'), { pointerId: 2, clientY: 80 })
-    await fireEvent.pointerUp(dragHandle('活動報名頁'), { pointerId: 2, clientY: 80 })
-    expect(moduleNames()).toEqual(['活動報名頁', '權限 API 重構', '會員中心改版'])
+    await fireEvent.pointerDown(dragHandle('會員中心改版'), { pointerId: 2, clientY: 220 })
+    await fireEvent.pointerMove(dragHandle('會員中心改版'), { pointerId: 2, clientY: 80 })
+    await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 2, clientY: 80 })
+    expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
   })
 })
 
