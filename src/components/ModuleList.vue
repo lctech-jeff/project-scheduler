@@ -230,7 +230,7 @@ function runImport() {
               </button>
               <button
                 type="button"
-                class="btn btn-ghost"
+                class="btn btn-secondary btn-sm"
                 :aria-label="`取消優先 ${m.name}`"
                 data-action="deprioritize"
                 @click="reorder(m.id, () => scheduler.deprioritize(m.id), ['prioritize'])"
@@ -241,7 +241,7 @@ function runImport() {
             <button
               v-else
               type="button"
-              class="btn btn-ghost"
+              class="btn btn-secondary btn-sm"
               :aria-label="`設為優先 ${m.name}`"
               data-action="prioritize"
               @click="reorder(m.id, () => scheduler.prioritize(m.id), ['deprioritize'])"
@@ -250,7 +250,7 @@ function runImport() {
             </button>
             <button
               type="button"
-              class="rounded-control text-muted hover:bg-critical-soft hover:text-critical-ink grid size-7 shrink-0 place-items-center"
+              class="icon-btn hover:bg-critical-soft hover:text-critical-ink"
               :aria-label="`刪除 ${m.name}`"
               @click="scheduler.removeModule(m.id)"
             >
