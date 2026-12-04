@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/vue
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
+import { modulesToCsv } from './domain/csv'
 import { STORAGE_KEY } from './domain/storage'
 
 const TODAY = '2026-12-03' // 週四
@@ -179,6 +180,20 @@ describe('CSV 匯入', () => {
     expect(moduleNames()).toEqual(['B', 'A'])
     expect(within(moduleItem('B')).getByText('優先第 1')).toBeTruthy()
     expect((await navigator.clipboard.readText()).split('\n').slice(1)).toEqual(['B,1,1,1,1,,1', 'A,1,1,1,1,,'])
+  })
+
+  it('匯入面板照匯出的欄位順序說明每一欄', async () => {
+    const { user } = renderApp()
+    await user.click(screen.getByRole('button', { name: '匯入 CSV' }))
+    const help = screen.getByText(/欄位依序/).textContent ?? ''
+
+    // 匯出的標題列寫「設計(天)」，說明把單位合在一起寫
+    const columns = modulesToCsv([])
+      .split(',')
+      .map(column => column.replace('(天)', ''))
+    expect(columns.filter(column => !help.includes(column))).toEqual([])
+    const positions = columns.map(column => help.indexOf(column))
+    expect(positions).toEqual(positions.toSorted((a, b) => a - b))
   })
 })
 
