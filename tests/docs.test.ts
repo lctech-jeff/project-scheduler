@@ -70,6 +70,6 @@ describe('文件', () => {
     expect(example?.split('\n')[0]).toBe(modulesToCsv([]))
     const result = parseModulesCsv(example ?? '', () => `m${++id}`)
     expect(result).toMatchObject({ ok: true, warnings: [] })
-    expect(result.ok && modulesToCsv(result.modules)).toBe(example)
+    expect(result.ok && modulesToCsv(result.modules, result.priorityCount)).toBe(example)
   })
 })

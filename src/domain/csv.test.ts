@@ -36,11 +36,45 @@ const MODULES: WorkModule[] = [
 ]
 
 describe('modulesToCsv / parseModulesCsv', () => {
-  it('匯出後再匯入，名稱、工時與阻擋關係不變（名稱含逗號與引號也一樣）', () => {
-    const result = parseOk(modulesToCsv(MODULES))
+  it('匯出後再匯入，名稱、工時、阻擋關係與優先順序不變（名稱含逗號與引號也一樣）', () => {
+    const result = parseOk(modulesToCsv(MODULES, 2))
 
     expect(byName(result.modules)).toEqual(byName(MODULES))
+    expect(result.priorityCount).toBe(2)
     expect(result.warnings).toEqual([])
+  })
+
+  it('匯出的最後一欄是優先順序：優先項目填名次，其他留空', () => {
+    const lines = modulesToCsv(MODULES, 1).split('\n')
+
+    expect(lines[0]).toBe('模組名稱,設計(天),後端(天),前端(天),QA(天),前置阻擋,優先順序')
+    expect(lines[1]).toBe('"登入, ""新版""",2,3,4,1,,1')
+    expect(lines[2]).toBe('購物車,0,5,0,2,"登入, ""新版""",')
+  })
+
+  it('匯入時優先項目依名次排到最前面，其他照原本的列順序', () => {
+    const result = parseOk('A,1,1,1,1,,\nB,1,1,1,1,,2\nC,1,1,1,1,,\nD,1,1,1,1,,1')
+
+    expect(result.modules.map(m => m.name)).toEqual(['D', 'B', 'A', 'C'])
+    expect(result.priorityCount).toBe(2)
+  })
+
+  it('沒有優先順序欄的舊格式照樣匯入，全部不設優先', () => {
+    const result = parseOk('A,1,1,1,1,\nB,1,1,1,1,A')
+
+    expect(result.modules.map(m => m.name)).toEqual(['A', 'B'])
+    expect(result.priorityCount).toBe(0)
+  })
+
+  it('優先順序不是正整數時當成不設優先，並提出警告', () => {
+    const result = parseOk('A,1,1,1,1,,abc\nB,1,1,1,1,,0\nC,1,1,1,1,,1')
+
+    expect(result.modules.map(m => m.name)).toEqual(['C', 'A', 'B'])
+    expect(result.priorityCount).toBe(1)
+    expect(result.warnings).toEqual([
+      '「A」的優先順序「abc」不是正整數，已略過',
+      '「B」的優先順序「0」不是正整數，已略過',
+    ])
   })
 
   it('接受從 Google Sheets 複製的 Tab 分隔表格，略過標題列', () => {
