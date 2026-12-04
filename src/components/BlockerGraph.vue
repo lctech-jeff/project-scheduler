@@ -258,23 +258,28 @@ function setBlocker(option: CheckOption, on: boolean) {
       <fieldset v-for="group in checkGroups" :key="group.key" class="mt-4">
         <legend class="field-label">{{ group.legend }}</legend>
         <div class="space-y-1">
-          <label
+          <div
             v-for="option in group.options"
             :key="option.id"
-            :for="`${uid}-${group.key}-${option.id}`"
             class="flex items-center gap-2 py-0.5 text-xs"
             :class="option.cyclic ? 'text-muted' : 'text-ink'"
           >
-            <input
-              :id="`${uid}-${group.key}-${option.id}`"
-              type="checkbox"
-              :checked="option.checked"
-              :disabled="option.cyclic"
-              @change="setBlocker(option, ($event.target as HTMLInputElement).checked)"
-            />
-            <span class="min-w-0 truncate">{{ option.name }}</span>
-            <span v-if="option.cyclic" class="ml-auto shrink-0 text-[11px]">會循環</span>
-          </label>
+            <label :for="`${uid}-${group.key}-${option.id}`" class="flex min-w-0 flex-1 items-center gap-2">
+              <input
+                :id="`${uid}-${group.key}-${option.id}`"
+                type="checkbox"
+                :checked="option.checked"
+                :disabled="option.cyclic"
+                :aria-describedby="option.cyclic ? `${uid}-${group.key}-${option.id}-why` : undefined"
+                @change="setBlocker(option, ($event.target as HTMLInputElement).checked)"
+              />
+              <span class="min-w-0 truncate">{{ option.name }}</span>
+            </label>
+            <!-- 停用的原因是描述，不放進勾選框的名稱 -->
+            <span v-if="option.cyclic" :id="`${uid}-${group.key}-${option.id}-why`" class="shrink-0 text-[11px]"
+              >會循環</span
+            >
+          </div>
         </div>
       </fieldset>
     </div>
