@@ -119,10 +119,9 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     placeInOrder(id, false, 0)
   }
 
-  /** 優先項目移到第 position 名（從 0 起算），超出範圍就排第一或最後；不是優先項目時不動 */
+  /** 移到優先項目的第 position 名（從 0 起算），超出範圍就排第一或最後 */
   function movePriorityTo(id: string, position: number) {
-    const index = state.modules.findIndex(m => m.id === id)
-    if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, position)
+    placeInOrder(id, true, position)
   }
 
   function setCapacity(role: Role, value: number) {
