@@ -88,6 +88,26 @@ export function isUnrelated(id: string, selected: string | null, relations: Map<
   return selected !== null && id !== selected && !relations.has(id)
 }
 
+const edgeKey = (from: string, to: string) => `${from}>${to}`
+
+/**
+ * 選取 id 時，它往上的前置鏈與往下的下游鏈上的箭頭（key 同 GraphEdge）。沒有選取或找不到 id 時沒有。
+ * 看的是追得到的項目，不是關係標籤：循環上的項目同時是前置與下游，標籤只留一種，通往間接下游的箭頭照樣算。
+ */
+export function chainEdges(modules: WorkModule[], id: string | null): Set<string> {
+  const keys = new Set<string>()
+  if (id === null) return keys
+  const { blockersOf, dependentsOf } = adjacency(modules)
+  if (!blockersOf.has(id)) return keys
+  for (const to of [id, ...reachable(id, blockersOf)]) {
+    for (const from of blockersOf.get(to)!) keys.add(edgeKey(from, to))
+  }
+  for (const from of [id, ...reachable(id, dependentsOf)]) {
+    for (const to of dependentsOf.get(from)!) keys.add(edgeKey(from, to))
+  }
+  return keys
+}
+
 /**
  * 關係圖的分欄：項目放在「它最長的前置鏈有幾段」那一欄，所以一定在它所有前置的右邊；
  * 跨過好幾欄的箭頭在中間每一欄都佔一格空位，不會從其他項目後面穿過。
@@ -126,7 +146,7 @@ export function layoutBlockerGraph(modules: WorkModule[]): BlockerGraphLayout {
 
   const routes = linked.flatMap(m =>
     blockersOf.get(m.id)!.map(from => {
-      const key = `${from}>${m.id}`
+      const key = edgeKey(from, m.id)
       const [start, end] = [depthOf(from), depthOf(m.id)]
       const step = Math.sign(end - start)
       const waypoints = Array.from({ length: Math.abs(end - start) - 1 }, (_, i) =>

@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, useId } from 'vue'
 import { useScheduler } from '../composables/useScheduler'
-import { blockerRelations, isUnrelated, layoutBlockerGraph, type GraphEdge, type GraphPoint } from '../domain/blockers'
+import {
+  blockerRelations,
+  chainEdges,
+  isUnrelated,
+  layoutBlockerGraph,
+  type GraphEdge,
+  type GraphPoint,
+} from '../domain/blockers'
 import { wouldCreateCycle } from '../domain/schedule'
 import type { WorkModule } from '../domain/types'
 import RelationTag from './RelationTag.vue'
@@ -72,18 +79,13 @@ const TONES: Tone[] = ['base', 'on', 'dim']
 const STROKES: Record<Tone, string> = { base: 'stroke-ink-soft/70', on: 'stroke-primary', dim: 'stroke-line' }
 const FILLS: Record<Tone, string> = { base: 'fill-ink-soft/70', on: 'fill-primary', dim: 'fill-line' }
 
-/** id 是選取的項目，或在它往上的前置鏈（blocker）、往下的下游鏈（dependent）上 */
-function onChain(id: string, direction: 'blocker' | 'dependent'): boolean {
-  const relation = relations.value.get(id)
-  return id === selected.value || relation === direction || relation === `indirect-${direction}`
-}
+const chain = computed(() => chainEdges(modules.value, selected.value))
 
 /** 選取項目時，它的前置鏈與下游鏈上的箭頭加深，其他的變淡；加深的畫在最上層 */
 const edges = computed(() =>
   layout.value.edges
     .map(edge => {
-      const tone: Tone =
-        selected.value === null ? 'base' : onChain(edge.to, 'blocker') || onChain(edge.from, 'dependent') ? 'on' : 'dim'
+      const tone: Tone = selected.value === null ? 'base' : chain.value.has(edge.key) ? 'on' : 'dim'
       return { key: edge.key, d: edgePath(edge), tone }
     })
     .toSorted((a, b) => Number(a.tone === 'on') - Number(b.tone === 'on')),
