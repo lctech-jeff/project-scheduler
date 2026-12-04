@@ -111,6 +111,7 @@ const kpi = computed(() => {
           :modules="scheduler.state.modules"
           :schedule="scheduler.outcome.value.schedule"
           :dates="scheduler.dates.value"
+          :priority-count="scheduler.state.priorityCount"
         />
       </section>
     </template>

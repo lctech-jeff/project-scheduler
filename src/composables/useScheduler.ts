@@ -2,6 +2,7 @@ import { computed, inject, reactive, ref, toRaw, watch, type InjectionKey } from
 import { isValidDate, workdayDates } from '../domain/calendar'
 import { modulesToCsv, parseModulesCsv, scheduleToCsv, type CsvImportResult } from '../domain/csv'
 import { byDate, TAIWAN_HOLIDAYS } from '../domain/holidays'
+import { placeModule } from '../domain/priority'
 import { computeSchedule, summarizeWorkload, wouldCreateCycle } from '../domain/schedule'
 import { cloneSampleModules, createDefaultState, loadState, saveState, type SchedulerState } from '../domain/storage'
 import { ROLES, type Role } from '../domain/types'
@@ -77,6 +78,8 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
   }
 
   function removeModule(id: string) {
+    const index = state.modules.findIndex(m => m.id === id)
+    if (index !== -1 && index < state.priorityCount) state.priorityCount--
     state.modules = state.modules.filter(m => m.id !== id)
     for (const m of state.modules) m.blockers = m.blockers.filter(blocker => blocker !== id)
   }
@@ -99,6 +102,29 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
   function removeBlocker(id: string, blockerId: string) {
     const module = findModule(id)
     if (module) module.blockers = module.blockers.filter(b => b !== blockerId)
+  }
+
+  /** 把模組移到優先區或其他區的第 position 個（從 0 起算），超出範圍就放在該區最後 */
+  function placeInOrder(id: string, prioritized: boolean, position: number) {
+    const next = placeModule({ modules: state.modules, priorityCount: state.priorityCount }, id, prioritized, position)
+    state.modules = next.modules
+    state.priorityCount = next.priorityCount
+  }
+
+  /** 設為優先：排在優先項目的最後 */
+  function prioritize(id: string) {
+    placeInOrder(id, true, Infinity)
+  }
+
+  /** 取消優先：排在其他項目的最前面 */
+  function deprioritize(id: string) {
+    placeInOrder(id, false, 0)
+  }
+
+  /** 優先項目往前（-1）或往後（1）移一位 */
+  function movePriority(id: string, offset: -1 | 1) {
+    const index = state.modules.findIndex(m => m.id === id)
+    if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, index + offset)
   }
 
   function setCapacity(role: Role, value: number) {
@@ -160,6 +186,9 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     setDuration,
     addBlocker,
     removeBlocker,
+    prioritize,
+    deprioritize,
+    movePriority,
     setCapacity,
     setStartDate,
     addHoliday,

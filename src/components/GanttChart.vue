@@ -2,12 +2,15 @@
 import { computed } from 'vue'
 import { formatMonthDay, formatSpan } from '../domain/calendar'
 import { ROLES, type Role, type Schedule, type WorkModule } from '../domain/types'
+import PriorityBadge from './PriorityBadge.vue'
 import { STAGE_LABELS } from './roleStyles'
 
 const props = defineProps<{
   modules: WorkModule[]
   schedule: Schedule
   dates: string[]
+  /** 清單前幾個模組是優先項目，名稱前標名次 */
+  priorityCount: number
 }>()
 
 const LABEL_WIDTH = 190
@@ -72,7 +75,8 @@ const rows = computed(() =>
       ]
     })
 
-    return { id: module.id, name: module.name, height, bars }
+    const rank = index < props.priorityCount ? index + 1 : null
+    return { id: module.id, name: module.name, rank, height, bars }
   }),
 )
 </script>
@@ -114,9 +118,10 @@ const rows = computed(() =>
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center border-r px-3 backdrop-blur-sm"
+          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
+          <PriorityBadge v-if="row.rank" :rank="row.rank" />
           <span class="text-ink truncate text-xs font-semibold" :title="row.name">{{ row.name }}</span>
         </div>
         <div

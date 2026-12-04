@@ -140,6 +140,15 @@
     @apply bg-holiday text-on-primary hover:bg-holiday-strong;
   }
 
+  .btn-ghost {
+    @apply border-line bg-surface text-ink-mid hover:bg-sunken-strong min-h-6 border px-2 py-0.5 text-[11px];
+  }
+
+  /* 清單項目上的圖示按鈕（上移、下移） */
+  .icon-btn {
+    @apply rounded-control text-muted hover:bg-sunken-strong hover:text-ink disabled:hover:text-muted grid size-7 shrink-0 place-items-center disabled:opacity-30 disabled:hover:bg-transparent;
+  }
+
   .btn-ghost-holiday {
     @apply border-holiday-line bg-surface text-holiday-ink hover:bg-holiday-soft min-h-6 border px-2 py-0.5 text-[11px];
   }
