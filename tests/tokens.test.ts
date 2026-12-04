@@ -32,6 +32,8 @@ const ROLES = ['design', 'be', 'fe', 'qa']
 const TEXT_PAIRS: [string, string][] = [
   ['ink', 'surface'],
   ['ink', 'canvas'],
+  ['ink', 'primary-soft'],
+  ['ink', 'sunken'],
   ['ink-mid', 'surface'],
   ['ink-soft', 'surface'],
   ['ink-soft', 'sunken-strong'],
