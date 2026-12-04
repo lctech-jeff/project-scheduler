@@ -10,7 +10,10 @@ export interface SchedulerState {
   mode: DependencyMode
   holidays: Holiday[]
   modules: WorkModule[]
-  /** 清單前幾個模組是使用者指定的優先項目，依清單順序先排；其他照浮時排 */
+  /**
+   * 清單前幾個模組是使用者指定的優先項目，依清單順序先排；其他照浮時排。
+   * 刪除、匯入、重新排序這類改動 modules 的操作，要一起調整這個數字，不然會有項目被誤當成優先或失去優先。
+   */
   priorityCount: number
 }
 
