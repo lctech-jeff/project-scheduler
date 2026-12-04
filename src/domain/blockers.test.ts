@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockerRelations, layoutBlockerGraph, type BlockerGraphLayout } from './blockers'
+import { blockerRelations, chainEdges, isUnrelated, layoutBlockerGraph, type BlockerGraphLayout } from './blockers'
 import type { WorkModule } from './types'
 
 const mod = (id: string, blockers: string[] = []): WorkModule => ({
@@ -60,6 +60,28 @@ describe('blockerRelations', () => {
   })
 })
 
+describe('isUnrelated', () => {
+  it('有選取時，跟它沒有阻擋關係的其他項目才算無關；選取的項目本身、沒有選取時都不算', () => {
+    const modules = [mod('A'), mod('B', ['A']), mod('C')]
+    const unrelatedTo = (selected: string | null) =>
+      ['A', 'B', 'C'].filter(id => isUnrelated(id, selected, blockerRelations(modules, selected)))
+
+    expect(unrelatedTo('A')).toEqual(['C'])
+    expect(unrelatedTo(null)).toEqual([])
+  })
+})
+
+describe('chainEdges', () => {
+  it('選取項目時，算它往上的前置鏈與往下的下游鏈上的箭頭；前置的其他下游不算', () => {
+    // A ← B ← C，A ← D ← E：選 B 時，A → D → E 是 A 的另一條下游，不在 B 的鏈上
+    const modules = [mod('A'), mod('B', ['A']), mod('C', ['B']), mod('D', ['A']), mod('E', ['D'])]
+
+    expect(chainEdges(modules, 'B')).toEqual(new Set(['A>B', 'B>C']))
+    expect(chainEdges(modules, 'A')).toEqual(new Set(['A>B', 'B>C', 'A>D', 'D>E']))
+    expect(chainEdges(modules, null)).toEqual(new Set())
+  })
+})
+
 describe('layoutBlockerGraph', () => {
   it('依最長的前置鏈分欄，每個項目都在它的前置右邊；沒有任何阻擋關係的項目另外列出', () => {
     // D 直接等 A，也經由 B、C 間接等 A：最長的鏈是 A → B → C → D
@@ -93,6 +115,13 @@ describe('阻擋形成循環時（存下的舊資料可能會）', () => {
 
     expect([...moduleIds(layout).flat(), ...layout.isolated].toSorted()).toEqual(['A', 'B', 'C'])
     expect(blockerRelations(cyclic, 'C').get('A')).toBe('blocker')
+  })
+
+  it('選取循環上的項目時，通往間接下游的箭頭也在鏈上', () => {
+    // S 等 X、X 等 S、Y 等 X：X 同時是 S 的前置與下游，Y 經由 X 在等 S
+    const cyclic = [mod('S', ['X']), mod('X', ['S']), mod('Y', ['X'])]
+
+    expect(chainEdges(cyclic, 'S')).toEqual(new Set(['X>S', 'S>X', 'X>Y']))
   })
 
   it('循環上由右往左連的箭頭，同樣在中間每一欄都有自己的位置', () => {
