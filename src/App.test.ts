@@ -197,6 +197,12 @@ describe('CSV 匯入', () => {
   })
 })
 
+/** 依序把活動報名頁、會員中心改版設為優先：清單變成 活動報名頁、會員中心改版、權限 API 重構 */
+async function prioritizeTwo(user: ReturnType<typeof userEvent.setup>) {
+  await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
+  await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+}
+
 describe('優先順序', () => {
   it('設為優先的項目排到最前面、先拿到人力；取消優先後回到自動安排', async () => {
     const { user } = renderApp()
@@ -219,8 +225,7 @@ describe('優先順序', () => {
 
   it('優先項目之間用上移、下移調整順序', async () => {
     const { user } = renderApp()
-    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
-    await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+    await prioritizeTwo(user)
     expect(moduleNames()).toEqual(['活動報名頁', '會員中心改版', '權限 API 重構'])
 
     await user.click(screen.getByRole('button', { name: '上移 會員中心改版' }))
@@ -247,8 +252,7 @@ describe('優先順序', () => {
 
   it('刪除優先項目後，後面的優先項目名次往前補，其他項目仍是自動安排', async () => {
     const { user } = renderApp()
-    await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
-    await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
+    await prioritizeTwo(user)
 
     await user.click(screen.getByRole('button', { name: '刪除 活動報名頁' }))
 
@@ -257,12 +261,6 @@ describe('優先順序', () => {
     expect(screen.getByRole('button', { name: '設為優先 權限 API 重構' })).toBeTruthy()
   })
 })
-
-/** 依序把活動報名頁、會員中心改版設為優先：清單變成 活動報名頁、會員中心改版、權限 API 重構 */
-async function prioritizeTwo(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: '設為優先 活動報名頁' }))
-  await user.click(screen.getByRole('button', { name: '設為優先 會員中心改版' }))
-}
 
 describe('拖曳排序', () => {
   it('有兩個以上的優先項目才能拖曳，而且只有優先項目有把手', async () => {
