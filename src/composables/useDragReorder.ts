@@ -199,7 +199,13 @@ export function useDragReorder(options: {
     if (!session || event.pointerId !== session.pointerId) return
     if (!session.active) return teardown()
     session.y = event.clientY
-    settle(currentLayout()?.position)
+    // 拖曳途中用鍵盤改了優先項目時，拖曳開始時量的版面已經不準，當成放棄
+    const list = options.list.value
+    const current = list ? moduleElements(list).slice(0, options.priorityCount()) : []
+    const { ids } = session
+    const unchanged =
+      current.length === ids.length && current.every((element, index) => element.dataset.moduleId === ids[index])
+    settle(unchanged ? currentLayout()?.position : undefined)
   }
 
   function onCancel(event: PointerEvent) {

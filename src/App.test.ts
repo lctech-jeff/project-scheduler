@@ -309,6 +309,21 @@ describe('拖曳排序', () => {
     await fireEvent.pointerUp(dragHandle('會員中心改版'), { pointerId: 2, clientY: 80 })
     expect(moduleNames()).toEqual(['會員中心改版', '活動報名頁', '權限 API 重構'])
   })
+
+  it('拖曳途中用鍵盤改了優先項目，放開時當成放棄，不套用拖曳開始時算的名次', async () => {
+    const { user } = renderApp()
+    await prioritizeTwo(user)
+    await user.click(screen.getByRole('button', { name: '設為優先 權限 API 重構' }))
+    stubListLayout()
+
+    await fireEvent.pointerDown(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 330 })
+    await fireEvent.pointerMove(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 80 })
+    screen.getByRole('button', { name: '取消優先 活動報名頁' }).focus()
+    await user.keyboard('{Enter}')
+    await fireEvent.pointerUp(dragHandle('權限 API 重構'), { pointerId: 1, clientY: 80 })
+
+    expect(moduleNames()).toEqual(['會員中心改版', '權限 API 重構', '活動報名頁'])
+  })
 })
 
 describe('會覆蓋資料的操作要先確認', () => {
