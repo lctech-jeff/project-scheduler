@@ -84,10 +84,11 @@ const rows = computed(() =>
 <!--
   時刻表式甘特圖：表頭是深藍的工作天列，每段工作畫成一條兩端有站點的路線，
   文字標在路線上方。關鍵路徑只在詳細日程表標示，這裡不另外標。
+  overflow-anchor: none：調整優先順序時列會重排，瀏覽器若拿某一列當捲動錨點，整頁會跟著那一列捲走。
 -->
 <template>
   <div v-if="totalDays === 0" class="text-muted py-12 text-center text-xs">新增工作項目後會在這裡畫出甘特圖</div>
-  <div v-else class="border-line bg-surface overflow-x-auto border">
+  <div v-else class="border-line bg-surface overflow-x-auto border [overflow-anchor:none]">
     <div :style="{ minWidth: `${LABEL_WIDTH + totalDays * dayWidth}px` }">
       <div class="border-chrome-line bg-chrome text-on-chrome sticky top-0 z-20 flex border-b">
         <div
