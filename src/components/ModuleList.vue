@@ -25,11 +25,17 @@ const listEl = ref<HTMLUListElement>()
 
 type PriorityAction = 'up' | 'down' | 'prioritize' | 'deprioritize'
 
+/** 上移、下移：移動幾名、按完後焦點優先放回哪顆按鈕，以及箭頭圖示 */
+const MOVES = [
+  { action: 'up', label: '上移', offset: -1, focusOrder: ['up', 'down', 'deprioritize'], icon: 'M5 15l7-7 7 7' },
+  { action: 'down', label: '下移', offset: 1, focusOrder: ['down', 'up', 'deprioritize'], icon: 'M19 9l-7 7-7-7' },
+] as const
+
 /**
  * 調整優先順序後，按下的按鈕會被換掉或移位，焦點會掉到頁面最上面。
  * 改完把焦點放回同一個項目上第一個還能按的按鈕，用鍵盤的人可以接著調整。
  */
-async function reorder(id: string, change: () => void, focusOrder: PriorityAction[]) {
+async function reorder(id: string, change: () => void, focusOrder: readonly PriorityAction[]) {
   change()
   await nextTick()
   const item = [...(listEl.value?.querySelectorAll<HTMLElement>('[data-module-id]') ?? [])].find(
@@ -202,12 +208,14 @@ function runImport() {
             </p>
             <template v-if="index < scheduler.state.priorityCount">
               <button
+                v-for="move in MOVES"
+                :key="move.action"
                 type="button"
                 class="icon-btn"
-                :aria-label="`上移 ${m.name}`"
-                :disabled="index === 0"
-                data-action="up"
-                @click="reorder(m.id, () => scheduler.movePriority(m.id, -1), ['up', 'down', 'deprioritize'])"
+                :aria-label="`${move.label} ${m.name}`"
+                :disabled="index + move.offset < 0 || index + move.offset >= scheduler.state.priorityCount"
+                :data-action="move.action"
+                @click="reorder(m.id, () => scheduler.movePriorityTo(m.id, index + move.offset), move.focusOrder)"
               >
                 <svg
                   class="size-4"
@@ -217,26 +225,7 @@ function runImport() {
                   viewBox="0 0 24 24"
                   aria-hidden="true"
                 >
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M5 15l7-7 7 7" />
-                </svg>
-              </button>
-              <button
-                type="button"
-                class="icon-btn"
-                :aria-label="`下移 ${m.name}`"
-                :disabled="index === scheduler.state.priorityCount - 1"
-                data-action="down"
-                @click="reorder(m.id, () => scheduler.movePriority(m.id, 1), ['down', 'up', 'deprioritize'])"
-              >
-                <svg
-                  class="size-4"
-                  fill="none"
-                  stroke="currentColor"
-                  stroke-width="2"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+                  <path stroke-linecap="round" stroke-linejoin="round" :d="move.icon" />
                 </svg>
               </button>
               <button

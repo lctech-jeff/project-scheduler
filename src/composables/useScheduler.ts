@@ -127,11 +127,6 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     if (index !== -1 && index < state.priorityCount) placeInOrder(id, true, position)
   }
 
-  /** 優先項目往前（-1）或往後（1）移一位 */
-  function movePriority(id: string, offset: -1 | 1) {
-    movePriorityTo(id, state.modules.findIndex(m => m.id === id) + offset)
-  }
-
   function setCapacity(role: Role, value: number) {
     state.capacity[role] = clampInt(value, 1, MAX_CAPACITY)
   }
@@ -193,7 +188,6 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     removeBlocker,
     prioritize,
     deprioritize,
-    movePriority,
     movePriorityTo,
     setCapacity,
     setStartDate,
