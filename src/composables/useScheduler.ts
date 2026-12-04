@@ -40,7 +40,9 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     { deep: true },
   )
 
-  const outcome = computed(() => computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode }))
+  const outcome = computed(() =>
+    computeSchedule(state.modules, { capacity: state.capacity, mode: state.mode, priorityCount: state.priorityCount }),
+  )
   const dates = computed(() =>
     outcome.value.ok
       ? workdayDates(
@@ -128,15 +130,20 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
 
   function loadSample() {
     state.modules = cloneSampleModules()
+    state.priorityCount = 0
   }
 
   function clearModules() {
     state.modules = []
+    state.priorityCount = 0
   }
 
   function importCsv(text: string): CsvImportResult {
     const result = parseModulesCsv(text, createId)
-    if (result.ok) state.modules = result.modules
+    if (result.ok) {
+      state.modules = result.modules
+      state.priorityCount = result.priorityCount
+    }
     return result
   }
 
@@ -161,7 +168,7 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     loadSample,
     clearModules,
     importCsv,
-    modulesCsv: () => modulesToCsv(state.modules),
+    modulesCsv: () => modulesToCsv(state.modules, state.priorityCount),
     scheduleCsv: () => (outcome.value.ok ? scheduleToCsv(state.modules, outcome.value.schedule, dates.value) : ''),
   }
 }

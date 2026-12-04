@@ -10,6 +10,8 @@ export interface SchedulerState {
   mode: DependencyMode
   holidays: Holiday[]
   modules: WorkModule[]
+  /** 清單前幾個模組是使用者指定的優先項目，依清單順序先排；其他照浮時排 */
+  priorityCount: number
 }
 
 export const STORAGE_KEY = 'project-scheduler:v1'
@@ -47,6 +49,7 @@ export function createDefaultState(today: string): SchedulerState {
     mode: 'fast_track',
     holidays: defaultHolidays(),
     modules: cloneSampleModules(),
+    priorityCount: 0,
   }
 }
 
@@ -113,6 +116,7 @@ export function restoreState(raw: string | null, today: string): SchedulerState 
   }
   if (!isRecord(parsed)) return null
 
+  const modules = restoreModules(parsed.modules)
   return {
     startDate:
       typeof parsed.startDate === 'string' && isValidDate(parsed.startDate)
@@ -122,7 +126,9 @@ export function restoreState(raw: string | null, today: string): SchedulerState 
     capacity: restoreCapacity(parsed.capacity),
     mode: parsed.mode === 'strict' ? 'strict' : 'fast_track',
     holidays: restoreHolidays(parsed.holidays),
-    modules: restoreModules(parsed.modules),
+    modules,
+    // 舊版存檔沒有這個欄位：全部不設優先
+    priorityCount: isIntegerBetween(parsed.priorityCount, 0, modules.length) ? parsed.priorityCount : 0,
   }
 }
 
