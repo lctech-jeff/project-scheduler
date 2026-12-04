@@ -1,4 +1,4 @@
-import { nextTick, onBeforeUnmount, shallowRef, type Ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, shallowRef, type CSSProperties, type Ref } from 'vue'
 
 /** 上下緣的 y，以清單內容的頂端為 0：清單捲動時不會變 */
 export interface Box {
@@ -50,12 +50,19 @@ const DRAG_THRESHOLD = 4
 /** 指標離清單或視窗上下緣這麼近（px）時自動捲動，越靠近越快 */
 const SCROLL_EDGE = 40
 const MAX_SCROLL_STEP = 16
-/** 放開或放棄後滑到定位的時間（ms），跟 ModuleList 讓位的 duration-200 一致 */
-const SETTLE_MS = 200
+/** 其他項目讓位，以及放開或放棄後滑到定位，用同一組時間（ms）與緩動 */
+const MOTION_MS = 200
+const EASING = 'cubic-bezier(0.2, 0, 0, 1)'
+/** 拖曳中與滑回定位的卡片蓋在其他項目上面 */
+const LIFTED_Z = 10
 
-/** 拖曳中要畫在畫面上的東西：拖曳中的項目，以及 dragLayout 算出的位移與名次 */
-export interface DragPreview extends DragLayout {
+/** 拖曳中要畫在畫面上的東西：拖曳中的項目，以及每個優先項目的位移與名次（從 0 起算） */
+interface DragView {
   id: string
+  position: number
+  items: Map<string, { offset: number; rank: number }>
+  /** 系統沒開「減少動態效果」：讓位與滑到定位要播動畫 */
+  motion: boolean
 }
 
 function edgeStep(y: number, top: number, bottom: number): number {
@@ -66,8 +73,8 @@ function edgeStep(y: number, top: number, bottom: number): number {
 }
 
 /** 清單內容的頂端在視窗裡的 y */
-function contentOrigin(list: HTMLElement): number {
-  return list.getBoundingClientRect().top - list.scrollTop
+function contentOrigin(list: HTMLElement, rect = list.getBoundingClientRect()): number {
+  return rect.top - list.scrollTop
 }
 
 const moduleElements = (list: HTMLElement) => [...list.querySelectorAll<HTMLElement>('[data-module-id]')]
@@ -76,17 +83,20 @@ const moduleElements = (list: HTMLElement) => [...list.querySelectorAll<HTMLElem
  * 用把手拖曳優先項目（清單最前面、帶 data-module-id 的元素）調整名次。
  * 把手的 pointerdown 交給 start，之後的指標事件由把手捕捉。拖曳中的卡片跟著指標，其他優先項目讓位；
  * 放開時呼叫 place，按 Esc 或指標被系統取消時放棄，兩種都讓卡片從畫面上的位置滑到定位。
+ * 清單項目綁 itemStyle 與 rankOf 畫出拖曳中的位置與名次。
  */
 export function useDragReorder(options: {
   list: Ref<HTMLElement | undefined>
   priorityCount: () => number
   place: (id: string, position: number) => void
 }) {
-  const preview = shallowRef<DragPreview | null>(null)
+  const preview = shallowRef<DragView | null>(null)
   let session: {
     id: string
     pointerId: number
     handle: HTMLElement
+    /** 優先項目的 id，依清單順序 */
+    ids: string[]
     /** 拖曳開始時量的版面：拖曳中項目會位移，不能再量 */
     geometry: DragGeometry
     /** 指標按下的位置與卡片上緣的距離 */
@@ -94,13 +104,16 @@ export function useDragReorder(options: {
     startY: number
     y: number
     active: boolean
+    motion: boolean
+    /** 這次拖曳加上的監聽，abort 就全部移除 */
+    listeners: AbortController
   } | null = null
   let frame = 0
   /** 還在跑的滑到定位動畫 */
   let settling: Animation[] = []
 
-  /** 優先項目的版面；拖曳的不是優先項目時回傳 null */
-  function measure(list: HTMLElement, id: string): DragGeometry | null {
+  /** 優先項目的 id 與版面；拖曳的不是優先項目時回傳 null */
+  function measure(list: HTMLElement, id: string) {
     const elements = moduleElements(list).slice(0, options.priorityCount())
     const dragged = elements.findIndex(element => element.dataset.moduleId === id)
     if (dragged === -1) return null
@@ -109,7 +122,7 @@ export function useDragReorder(options: {
       const rect = element.getBoundingClientRect()
       return { top: rect.top - origin, bottom: rect.bottom - origin }
     })
-    return { items, dragged }
+    return { ids: elements.map(element => element.dataset.moduleId!), geometry: { items, dragged } }
   }
 
   function currentLayout(): DragLayout | null {
@@ -121,7 +134,11 @@ export function useDragReorder(options: {
   function refresh() {
     const layout = currentLayout()
     if (!session || !layout) return teardown()
-    preview.value = { id: session.id, ...layout }
+    const { id, ids, motion } = session
+    const items = new Map(
+      ids.map((itemId, index) => [itemId, { offset: layout.offsets[index]!, rank: layout.ranks[index]! }]),
+    )
+    preview.value = { id, position: layout.position, items, motion }
   }
 
   /**
@@ -135,7 +152,7 @@ export function useDragReorder(options: {
     const top = Math.max(rect.top, 0)
     const bottom = Math.min(rect.bottom, window.innerHeight)
     const step = edgeStep(session.y, top, bottom)
-    const origin = rect.top - list.scrollTop
+    const origin = contentOrigin(list, rect)
     const { items } = session.geometry
     const hidden = step < 0 ? origin + items[0]!.top < top : origin + items.at(-1)!.bottom > bottom
     if (step === 0 || !hidden) return false
@@ -158,7 +175,7 @@ export function useDragReorder(options: {
     if (!session.active) {
       if (Math.abs(event.clientY - session.startY) < DRAG_THRESHOLD) return
       session.active = true
-      window.addEventListener('keydown', onKeydown)
+      window.addEventListener('keydown', onKeydown, { signal: session.listeners.signal })
       frame = requestAnimationFrame(tick)
     }
     refresh()
@@ -168,9 +185,7 @@ export function useDragReorder(options: {
     if (!session || event.pointerId !== session.pointerId) return
     if (!session.active) return teardown()
     session.y = event.clientY
-    const layout = currentLayout()
-    const { id, geometry } = session
-    settle(layout && layout.position !== geometry.dragged ? () => options.place(id, layout.position) : undefined)
+    settle(currentLayout()?.position)
   }
 
   function onCancel(event: PointerEvent) {
@@ -184,19 +199,20 @@ export function useDragReorder(options: {
   }
 
   /**
-   * 結束拖曳並套用 change（放棄時不傳）。先記下每個項目在畫面上的位置，收掉拖曳中的樣子，
-   * 等清單重畫後，讓位置變了的項目從記下的位置滑到新位置；拖曳中的卡片同時放下陰影。
+   * 結束拖曳；放開時傳入要排第幾，跟原本不同才呼叫 place，放棄時不傳。先記下每個項目在畫面上的位置，
+   * 收掉拖曳中的樣子，等清單重畫後，讓位置變了的項目從記下的位置滑到新位置；拖曳中的卡片同時放下陰影。
    */
-  function settle(change?: () => void) {
+  function settle(position?: number) {
+    const current = session
     const list = options.list.value
-    const id = session?.id
-    const elements = list ? moduleElements(list) : []
+    if (!current || !list) return teardown()
+    const elements = moduleElements(list)
     const before = new Map(elements.map(element => [element.dataset.moduleId, element.getBoundingClientRect().top]))
-    const lifted = elements.find(element => element.dataset.moduleId === id)
+    const lifted = elements.find(element => element.dataset.moduleId === current.id)
     const shadow = lifted ? getComputedStyle(lifted).boxShadow : 'none'
     teardown()
-    change?.()
-    if (!list || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (position !== undefined && position !== current.geometry.dragged) options.place(current.id, position)
+    if (!current.motion) return
     void nextTick(() => {
       for (const element of moduleElements(list)) {
         const from = before.get(element.dataset.moduleId)
@@ -205,13 +221,12 @@ export function useDragReorder(options: {
         const frames =
           element === lifted
             ? [
-                // 拖曳中的卡片蓋在其他項目上面滑回去
-                { transform: `translateY(${offset}px)`, boxShadow: shadow, zIndex: 10 },
-                { transform: 'none', boxShadow: 'none', zIndex: 10 },
+                { transform: `translateY(${offset}px)`, boxShadow: shadow, zIndex: LIFTED_Z },
+                { transform: 'none', boxShadow: 'none', zIndex: LIFTED_Z },
               ]
             : [{ transform: `translateY(${offset}px)` }, { transform: 'none' }]
         if (element === lifted || Math.abs(offset) >= 1) {
-          settling.push(element.animate(frames, { duration: SETTLE_MS, easing: 'cubic-bezier(0.2, 0, 0, 1)' }))
+          settling.push(element.animate(frames, { duration: MOTION_MS, easing: EASING }))
         }
       }
     })
@@ -225,15 +240,12 @@ export function useDragReorder(options: {
 
   function teardown() {
     if (session) {
+      // 先移除監聽，放掉捕捉時觸發的 lostpointercapture 才不會再進 onCancel
+      session.listeners.abort()
       const { handle, pointerId } = session
-      handle.removeEventListener('pointermove', onMove)
-      handle.removeEventListener('pointerup', onUp)
-      handle.removeEventListener('pointercancel', onCancel)
-      handle.removeEventListener('lostpointercapture', onCancel)
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
     }
     session = null
-    window.removeEventListener('keydown', onKeydown)
     cancelAnimationFrame(frame)
     preview.value = null
   }
@@ -243,26 +255,42 @@ export function useDragReorder(options: {
     if (session || event.button !== 0 || !list) return
     // 上一次的滑到定位動畫還沒跑完時，量到的位置會偏掉
     stopSettling()
-    const geometry = measure(list, id)
-    if (!geometry) return
+    const measured = measure(list, id)
+    if (!measured) return
     // 不讓按下把手時選到文字或移動焦點
     event.preventDefault()
     const handle = event.currentTarget as HTMLElement
     handle.setPointerCapture(event.pointerId)
-    handle.addEventListener('pointermove', onMove)
-    handle.addEventListener('pointerup', onUp)
-    handle.addEventListener('pointercancel', onCancel)
-    handle.addEventListener('lostpointercapture', onCancel)
+    const listeners = new AbortController()
+    const { signal } = listeners
+    handle.addEventListener('pointermove', onMove, { signal })
+    handle.addEventListener('pointerup', onUp, { signal })
+    handle.addEventListener('pointercancel', onCancel, { signal })
+    handle.addEventListener('lostpointercapture', onCancel, { signal })
+    const { ids, geometry } = measured
     session = {
       id,
       pointerId: event.pointerId,
       handle,
+      ids,
       geometry,
       grab: event.clientY - contentOrigin(list) - geometry.items[geometry.dragged]!.top,
       startY: event.clientY,
       y: event.clientY,
       active: false,
+      motion: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      listeners,
     }
+  }
+
+  /** 拖曳中的項目畫在哪裡：拖曳中的卡片浮在最上面跟著指標，其他優先項目滑開讓位；沒在拖曳時不加樣式 */
+  function itemStyle(id: string): CSSProperties | undefined {
+    const view = preview.value
+    const item = view?.items.get(id)
+    if (!view || !item) return undefined
+    const transform = `translateY(${item.offset}px)`
+    if (id === view.id) return { transform, zIndex: LIFTED_Z }
+    return view.motion ? { transform, transition: `transform ${MOTION_MS}ms ${EASING}` } : { transform }
   }
 
   onBeforeUnmount(() => {
@@ -270,5 +298,12 @@ export function useDragReorder(options: {
     stopSettling()
   })
 
-  return { preview, start }
+  return {
+    start,
+    /** 拖曳中的項目；沒在拖曳時是 undefined */
+    draggingId: computed(() => preview.value?.id),
+    itemStyle,
+    /** 拖曳中這個項目會排第幾（從 0 起算）；沒在拖曳或不是優先項目時是 undefined */
+    rankOf: (id: string) => preview.value?.items.get(id)?.rank,
+  }
 }

@@ -45,7 +45,7 @@ async function reorder(id: string, change: () => void, focusOrder: readonly Prio
   target?.focus()
 }
 
-const { preview: dragPreview, start: startDrag } = useDragReorder({
+const drag = useDragReorder({
   list: listEl,
   priorityCount: () => scheduler.state.priorityCount,
   place: scheduler.movePriorityTo,
@@ -54,17 +54,9 @@ const { preview: dragPreview, start: startDrag } = useDragReorder({
 /** 拖曳只調整優先項目的名次：有兩個以上才有東西可以排 */
 const canDrag = computed(() => scheduler.state.priorityCount > 1)
 
-/** 拖曳中的卡片浮起來蓋在其他項目上；其他優先項目滑開讓位，其餘時候只有滑鼠移過的底色漸變 */
-function cardClass(id: string, index: number) {
-  if (dragPreview.value?.id === id) return 'bg-surface z-10 shadow-lg'
-  return dragPreview.value && index < scheduler.state.priorityCount
-    ? 'bg-sunken transition-transform duration-200 ease-out motion-reduce:transition-none'
-    : 'bg-sunken hover:bg-sunken-strong/80 transition-colors'
-}
-
-function cardStyle(index: number) {
-  const offset = dragPreview.value?.offsets[index]
-  return offset === undefined ? undefined : { transform: `translateY(${offset}px)` }
+/** 拖曳中的卡片浮起來；位置與讓位的動畫由 drag.itemStyle 決定 */
+function cardClass(id: string) {
+  return drag.draggingId.value === id ? 'bg-surface shadow-lg' : 'bg-sunken hover:bg-sunken-strong/80 transition-colors'
 }
 
 function candidates(module: WorkModule) {
@@ -173,8 +165,8 @@ function runImport() {
           :aria-label="m.name"
           :data-module-id="m.id"
           class="rounded-inset border-line relative border p-3"
-          :class="cardClass(m.id, index)"
-          :style="cardStyle(index)"
+          :class="cardClass(m.id)"
+          :style="drag.itemStyle(m.id)"
         >
           <div class="flex items-center gap-1.5">
             <!-- 只給滑鼠與觸控用；用鍵盤的人用旁邊的上移、下移做一樣的事 -->
@@ -183,7 +175,7 @@ function runImport() {
               aria-hidden="true"
               title="拖曳調整優先順序"
               class="text-muted hover:text-ink -ml-1.5 grid h-7 w-5 shrink-0 cursor-grab touch-none place-items-center select-none active:cursor-grabbing"
-              @pointerdown="startDrag($event, m.id)"
+              @pointerdown="drag.start($event, m.id)"
             >
               <svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
                 <circle cx="5.5" cy="3.5" r="1.25" />
@@ -194,10 +186,7 @@ function runImport() {
                 <circle cx="10.5" cy="12.5" r="1.25" />
               </svg>
             </span>
-            <PriorityBadge
-              v-if="index < scheduler.state.priorityCount"
-              :rank="(dragPreview?.ranks[index] ?? index) + 1"
-            />
+            <PriorityBadge v-if="index < scheduler.state.priorityCount" :rank="(drag.rankOf(m.id) ?? index) + 1" />
             <p
               class="text-ink line-clamp-2 min-w-0 flex-1 text-sm font-bold text-pretty wrap-break-word"
               :title="m.name"
