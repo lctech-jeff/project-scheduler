@@ -204,7 +204,12 @@ function runImport() {
               </svg>
             </span>
             <PriorityBadge v-if="index < scheduler.state.priorityCount" :rank="index + 1" />
-            <p class="text-ink min-w-0 flex-1 truncate text-sm font-bold" :title="m.name">{{ m.name }}</p>
+            <p
+              class="text-ink line-clamp-2 min-w-0 flex-1 text-sm font-bold text-pretty wrap-break-word"
+              :title="m.name"
+            >
+              {{ m.name }}
+            </p>
             <template v-if="index < scheduler.state.priorityCount">
               <button
                 type="button"
