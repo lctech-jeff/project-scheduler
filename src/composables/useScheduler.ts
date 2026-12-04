@@ -106,9 +106,7 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
 
   /** 把模組移到優先區或其他區的第 position 個（從 0 起算），超出範圍就放在該區最後 */
   function placeInOrder(id: string, prioritized: boolean, position: number) {
-    const next = placeModule({ modules: state.modules, priorityCount: state.priorityCount }, id, prioritized, position)
-    state.modules = next.modules
-    state.priorityCount = next.priorityCount
+    Object.assign(state, placeModule(state, id, prioritized, position))
   }
 
   /** 設為優先：排在優先項目的最後 */

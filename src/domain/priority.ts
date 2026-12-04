@@ -1,6 +1,8 @@
+import type { WorkModule } from './types'
+
 /** 模組清單與優先區：清單前 priorityCount 個模組是優先項目，依清單順序先排 */
-export interface PriorityOrder<T> {
-  modules: T[]
+export interface PriorityOrder {
+  modules: WorkModule[]
   priorityCount: number
 }
 
@@ -8,12 +10,12 @@ export interface PriorityOrder<T> {
  * 把模組移到優先區（prioritized）或其他區的第 position 個（從 0 起算），超出範圍就放在該區最後。
  * 找不到 id 時原樣回傳。
  */
-export function placeModule<T extends { id: string }>(
-  { modules, priorityCount }: PriorityOrder<T>,
+export function placeModule(
+  { modules, priorityCount }: PriorityOrder,
   id: string,
   prioritized: boolean,
   position: number,
-): PriorityOrder<T> {
+): PriorityOrder {
   const index = modules.findIndex(m => m.id === id)
   if (index === -1) return { modules, priorityCount }
 
