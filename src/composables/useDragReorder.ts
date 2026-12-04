@@ -55,8 +55,13 @@ const MOTION_MS = 200
 const EASING = 'cubic-bezier(0.2, 0, 0, 1)'
 /** 拖曳中與滑回定位的卡片蓋在其他項目上面 */
 const LIFTED_Z = 10
+/** 拖曳中的卡片跟著指標的位移寫在它自己的這個 CSS 變數：指標每次移動不必重畫整份清單 */
+const OFFSET_VAR = '--drag-offset'
 
-/** 拖曳中要畫在畫面上的東西：拖曳中的項目，以及每個優先項目的位移與名次（從 0 起算） */
+/**
+ * 拖曳中要畫在畫面上的東西：拖曳中的項目，以及每個優先項目的位移與名次（從 0 起算）。
+ * 只在放開後會排第幾改變時更新；拖曳中的卡片本身的位移另外寫在 OFFSET_VAR。
+ */
 interface DragView {
   id: string
   position: number
@@ -95,6 +100,8 @@ export function useDragReorder(options: {
     id: string
     pointerId: number
     handle: HTMLElement
+    /** 拖曳中的清單項目 */
+    element: HTMLElement
     /** 優先項目的 id，依清單順序 */
     ids: string[]
     /** 拖曳開始時量的版面：拖曳中項目會位移，不能再量 */
@@ -112,7 +119,7 @@ export function useDragReorder(options: {
   /** 還在跑的滑到定位動畫 */
   let settling: Animation[] = []
 
-  /** 優先項目的 id 與版面；拖曳的不是優先項目時回傳 null */
+  /** 拖曳中的項目、優先項目的 id 與版面；拖曳的不是優先項目時回傳 null */
   function measure(list: HTMLElement, id: string) {
     const elements = moduleElements(list).slice(0, options.priorityCount())
     const dragged = elements.findIndex(element => element.dataset.moduleId === id)
@@ -122,7 +129,11 @@ export function useDragReorder(options: {
       const rect = element.getBoundingClientRect()
       return { top: rect.top - origin, bottom: rect.bottom - origin }
     })
-    return { ids: elements.map(element => element.dataset.moduleId!), geometry: { items, dragged } }
+    return {
+      element: elements[dragged]!,
+      ids: elements.map(element => element.dataset.moduleId!),
+      geometry: { items, dragged },
+    }
   }
 
   function currentLayout(): DragLayout | null {
@@ -131,10 +142,13 @@ export function useDragReorder(options: {
     return dragLayout(session.y - contentOrigin(list) - session.grab, session.geometry)
   }
 
+  /** 拖曳中的卡片每次都更新位移；放開後的名次變了才重畫清單，讓其他項目讓位、名次跟著變 */
   function refresh() {
     const layout = currentLayout()
     if (!session || !layout) return teardown()
-    const { id, ids, motion } = session
+    const { id, element, ids, geometry, motion } = session
+    element.style.setProperty(OFFSET_VAR, `${layout.offsets[geometry.dragged]}px`)
+    if (preview.value?.position === layout.position) return
     const items = new Map(
       ids.map((itemId, index) => [itemId, { offset: layout.offsets[index]!, rank: layout.ranks[index]! }]),
     )
@@ -206,18 +220,21 @@ export function useDragReorder(options: {
     const current = session
     const list = options.list.value
     if (!current || !list) return teardown()
-    const elements = moduleElements(list)
-    const before = new Map(elements.map(element => [element.dataset.moduleId, element.getBoundingClientRect().top]))
-    const lifted = elements.find(element => element.dataset.moduleId === current.id)
-    const shadow = lifted ? getComputedStyle(lifted).boxShadow : 'none'
+    // 拖曳只會移動優先項目；Vue 依 key 重排時沿用同一個元素，所以用元素對應前後位置
+    const priority = () => moduleElements(list).slice(0, options.priorityCount())
+    const before = new Map(priority().map(element => [element, element.getBoundingClientRect().top]))
+    const lifted = current.element
+    const shadow = getComputedStyle(lifted).boxShadow
     teardown()
     if (position !== undefined && position !== current.geometry.dragged) options.place(current.id, position)
     if (!current.motion) return
     void nextTick(() => {
-      for (const element of moduleElements(list)) {
-        const from = before.get(element.dataset.moduleId)
+      // 先量完所有新位置再開始動畫：量一個、動一個，每量一次都要重算一次樣式
+      const after = priority().map(element => [element, element.getBoundingClientRect().top] as const)
+      for (const [element, top] of after) {
+        const from = before.get(element)
         if (from === undefined) continue
-        const offset = from - element.getBoundingClientRect().top
+        const offset = from - top
         const frames =
           element === lifted
             ? [
@@ -242,8 +259,9 @@ export function useDragReorder(options: {
     if (session) {
       // 先移除監聽，放掉捕捉時觸發的 lostpointercapture 才不會再進 onCancel
       session.listeners.abort()
-      const { handle, pointerId } = session
+      const { handle, pointerId, element } = session
       if (handle.hasPointerCapture(pointerId)) handle.releasePointerCapture(pointerId)
+      element.style.removeProperty(OFFSET_VAR)
     }
     session = null
     cancelAnimationFrame(frame)
@@ -267,11 +285,12 @@ export function useDragReorder(options: {
     handle.addEventListener('pointerup', onUp, { signal })
     handle.addEventListener('pointercancel', onCancel, { signal })
     handle.addEventListener('lostpointercapture', onCancel, { signal })
-    const { ids, geometry } = measured
+    const { element, ids, geometry } = measured
     session = {
       id,
       pointerId: event.pointerId,
       handle,
+      element,
       ids,
       geometry,
       grab: event.clientY - contentOrigin(list) - geometry.items[geometry.dragged]!.top,
@@ -288,8 +307,8 @@ export function useDragReorder(options: {
     const view = preview.value
     const item = view?.items.get(id)
     if (!view || !item) return undefined
+    if (id === view.id) return { transform: `translateY(var(${OFFSET_VAR}))`, zIndex: LIFTED_Z }
     const transform = `translateY(${item.offset}px)`
-    if (id === view.id) return { transform, zIndex: LIFTED_Z }
     return view.motion ? { transform, transition: `transform ${MOTION_MS}ms ${EASING}` } : { transform }
   }
 
