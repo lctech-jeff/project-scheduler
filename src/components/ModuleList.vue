@@ -161,6 +161,10 @@ function runImport() {
         放到這裡設為優先
       </p>
     </div>
+    <!--
+      拖曳（useDragReorder）依賴這份清單的結構：項目帶 data-module-id；
+      項目間距 space-y-2.5 對應 ITEM_GAP；py-1.5 讓最上與最下的插入線不被捲動區裁掉。
+    -->
     <ul ref="listEl" aria-label="模組清單" class="relative max-h-[28rem] space-y-2.5 overflow-y-auto py-1.5 pr-1">
       <!-- 拖曳時的插入線，不佔版面 -->
       <li
