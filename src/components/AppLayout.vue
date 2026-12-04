@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * 時刻表版面：排程結果是主角。KPI 在深藍頁首，甘特圖滿版放在最上面，
+ * 時刻表版面：排程結果是主角。KPI 在深藍頁首，甘特圖滿版放在最上面，接著是前置阻擋關係圖，
  * 設定、新增與清單排成三欄放在下面。內容由 App.vue 以 slot 傳入。
  */
 </script>
@@ -25,6 +25,7 @@
     <main class="mx-auto w-full max-w-7xl flex-1 space-y-6 px-4 py-6 sm:px-6 lg:px-8">
       <slot name="alert" />
       <slot name="gantt" />
+      <slot name="relations" />
       <div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
         <slot name="settings" />
         <slot name="form" />

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, provide, ref, useId } from 'vue'
+import { computed, provide, ref, useId, watch } from 'vue'
 import AppLayout from './components/AppLayout.vue'
+import BlockerGraph from './components/BlockerGraph.vue'
 import ConfirmDialog from './components/ConfirmDialog.vue'
 import CopyButton from './components/CopyButton.vue'
 import GanttChart from './components/GanttChart.vue'
@@ -24,8 +25,19 @@ provide(schedulerKey, scheduler)
 const clearDialog = ref<InstanceType<typeof ConfirmDialog>>()
 const sampleDialog = ref<InstanceType<typeof ConfirmDialog>>()
 const ganttHeadingId = useId()
+const relationsHeadingId = useId()
 const tableHeadingId = useId()
 const showRestored = ref(scheduler.restoredFromStorage)
+
+/** 甘特圖與關係圖共用的選取項目 */
+const selectedId = ref<string | null>(null)
+// 選取的項目被刪掉就取消選取：範例項目的 id 固定，只遮住不清掉的話，載入範例後選取會跑回來
+watch(
+  () => scheduler.state.modules.some(m => m.id === selectedId.value),
+  exists => {
+    if (!exists) selectedId.value = null
+  },
+)
 
 const cycleNames = computed(() => {
   const outcome = scheduler.outcome.value
@@ -82,7 +94,7 @@ const kpi = computed(() => {
         role="alert"
         class="rounded-inset border-critical-line bg-critical-soft text-critical-ink border px-4 py-3 text-sm"
       >
-        前置阻擋形成循環，無法排程：{{ cycleNames }}。請在模組清單移除其中一個阻擋。
+        前置阻擋形成循環，無法排程：{{ cycleNames }}。請在前置阻擋關係圖或模組清單移除其中一個阻擋。
       </p>
     </template>
 
@@ -93,7 +105,7 @@ const kpi = computed(() => {
         <div class="mb-4 flex flex-col items-start justify-between gap-2 sm:flex-row sm:items-center">
           <div>
             <h2 :id="ganttHeadingId" class="text-ink text-base font-bold">排程甘特圖</h2>
-            <p class="text-muted text-xs">每一欄是一個工作天，放假的日子不列出</p>
+            <p class="text-muted text-xs">每一欄是一個工作天，放假的日子不列出；點項目名稱標出它的前置與下游</p>
           </div>
           <ul class="flex flex-wrap items-center gap-3 text-xs font-medium" aria-label="圖例">
             <li v-for="role in ROLES" :key="role" class="flex items-center gap-1.5">
@@ -108,11 +120,22 @@ const kpi = computed(() => {
         </div>
         <GanttChart
           v-if="scheduler.outcome.value.ok"
+          v-model:selected="selectedId"
           :modules="scheduler.state.modules"
           :schedule="scheduler.outcome.value.schedule"
           :dates="scheduler.dates.value"
           :priority-count="scheduler.state.priorityCount"
         />
+      </section>
+    </template>
+
+    <template #relations>
+      <section :aria-labelledby="relationsHeadingId" class="card">
+        <div class="mb-4">
+          <h2 :id="relationsHeadingId" class="text-ink text-base font-bold">前置阻擋關係圖</h2>
+          <p class="text-muted text-xs">箭頭從前置指向在等它的項目；點項目後勾選它要等誰、誰在等它</p>
+        </div>
+        <BlockerGraph v-model:selected="selectedId" />
       </section>
     </template>
 

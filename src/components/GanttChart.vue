@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { blockerRelations } from '../domain/blockers'
 import { formatMonthDay, formatSpan } from '../domain/calendar'
 import { ROLES, type Role, type Schedule, type WorkModule } from '../domain/types'
 import PriorityBadge from './PriorityBadge.vue'
+import RelationTag from './RelationTag.vue'
 import { STAGE_LABELS } from './roleStyles'
 
 const props = defineProps<{
@@ -12,6 +14,15 @@ const props = defineProps<{
   /** 清單前幾個模組是優先項目，名稱前標名次 */
   priorityCount: number
 }>()
+
+/** 選取的項目：其他項目標出跟它的關係，沒有關係的變淡 */
+const selected = defineModel<string | null>('selected', { default: null })
+
+const relations = computed(() => blockerRelations(props.modules, selected.value))
+
+function toggle(id: string) {
+  selected.value = selected.value === id ? null : id
+}
 
 const LABEL_WIDTH = 190
 const BAR_HEIGHT = 22
@@ -76,7 +87,10 @@ const rows = computed(() =>
     })
 
     const rank = index < props.priorityCount ? index + 1 : null
-    return { id: module.id, name: module.name, rank, height, bars }
+    const relation = relations.value.get(module.id) ?? null
+    const isSelected = module.id === selected.value
+    const dimmed = selected.value !== null && !isSelected && relation === null
+    return { id: module.id, name: module.name, rank, height, bars, relation, selected: isSelected, dimmed }
   }),
 )
 </script>
@@ -84,6 +98,7 @@ const rows = computed(() =>
 <!--
   時刻表式甘特圖：表頭是深藍的工作天列，每段工作畫成一條兩端有站點的路線，
   文字標在路線上方。關鍵路徑只在詳細日程表標示，這裡不另外標。
+  點項目名稱選取它：其他項目的名稱旁標出跟它的關係，沒有關係的項目變淡；選取狀態跟關係圖共用。
   overflow-anchor: none：調整優先順序時列會重排，瀏覽器若拿某一列當捲動錨點，整頁會跟著那一列捲走。
 -->
 <template>
@@ -115,18 +130,30 @@ const rows = computed(() =>
       <div
         v-for="row in rows"
         :key="row.id"
-        class="border-line/80 hover:bg-sunken flex border-b transition"
+        class="border-line/80 flex border-b transition"
+        :class="row.selected ? 'bg-primary-soft' : 'hover:bg-sunken'"
         :style="{ height: `${row.height}px` }"
       >
         <div
-          class="border-line bg-surface/95 sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
+          class="border-line sticky left-0 z-10 flex shrink-0 items-center gap-1.5 border-r px-3 backdrop-blur-sm"
+          :class="row.selected ? 'bg-primary-soft' : 'bg-surface/95'"
           :style="{ width: `${LABEL_WIDTH}px` }"
         >
           <PriorityBadge v-if="row.rank" :rank="row.rank" />
-          <span class="text-ink truncate text-xs font-semibold" :title="row.name">{{ row.name }}</span>
+          <button
+            type="button"
+            class="rounded-control focus-visible:outline-primary flex min-w-0 items-center gap-1.5 text-left text-xs font-semibold focus-visible:outline-2 focus-visible:outline-offset-2"
+            :class="row.dimmed ? 'text-muted' : 'text-ink'"
+            :aria-pressed="row.selected"
+            @click="toggle(row.id)"
+          >
+            <span class="truncate" :title="row.name">{{ row.name }}</span>
+            <RelationTag v-if="row.relation" :relation="row.relation" />
+          </button>
         </div>
         <div
-          class="gantt-grid relative shrink-0"
+          class="gantt-grid relative shrink-0 transition-opacity"
+          :class="{ 'opacity-35': row.dimmed }"
           :style="{ width: `${totalDays * dayWidth}px`, backgroundSize: `${dayWidth}px 100%` }"
         >
           <div
