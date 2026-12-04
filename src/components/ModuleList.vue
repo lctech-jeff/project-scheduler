@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { nextTick, reactive, ref, useId } from 'vue'
+import { computed, nextTick, reactive, ref, useId } from 'vue'
+import { useDragReorder } from '../composables/useDragReorder'
 import { MAX_DAYS, useScheduler } from '../composables/useScheduler'
 import { ROLES, type WorkModule } from '../domain/types'
 import CopyButton from './CopyButton.vue'
@@ -38,6 +39,24 @@ async function reorder(id: string, change: () => void, focusOrder: PriorityActio
     .map(action => item?.querySelector<HTMLButtonElement>(`[data-action="${action}"]`))
     .find(button => button && !button.disabled)
   target?.focus()
+}
+
+const { preview: dragPreview, start: startDrag } = useDragReorder({
+  list: listEl,
+  priorityCount: () => scheduler.state.priorityCount,
+  place: (id, { prioritized, position }) => scheduler.placeInOrder(id, prioritized, position),
+})
+
+/** 跟著指標的提示：放開後會怎樣 */
+const dragHint = computed(() => {
+  const placement = dragPreview.value?.placement
+  if (!placement) return '放回原位'
+  return placement.prioritized ? `優先第 ${placement.position + 1}` : '取消優先'
+})
+
+/** 清單外的放置區：指標在區內時加深 */
+function dropZoneClass(active: boolean) {
+  return active ? 'border-primary-bright bg-primary-soft text-ink' : 'border-line-strong text-ink-mid'
 }
 
 function candidates(module: WorkModule) {
@@ -128,8 +147,28 @@ function runImport() {
     >
       尚未新增任何工作項目
     </p>
-    <p v-else class="text-muted mb-2 text-[11px]">設為優先的項目照順序先排，其他依關鍵路徑自動安排。</p>
-    <ul ref="listEl" aria-label="模組清單" class="max-h-[28rem] space-y-2.5 overflow-y-auto pr-1">
+    <!-- 沒有優先項目時，拖曳中把說明換成優先區：疊在說明上，不推動下面的項目 -->
+    <div v-else class="relative mb-2">
+      <p class="text-muted text-[11px]" :class="{ invisible: dragPreview?.zone === 'above' }">
+        設為優先的項目照順序先排，其他依關鍵路徑自動安排。
+      </p>
+      <p
+        v-if="dragPreview?.zone === 'above'"
+        aria-hidden="true"
+        class="rounded-inset absolute inset-x-0 -inset-y-1 grid place-items-center border border-dashed text-[11px] font-semibold"
+        :class="dropZoneClass(dragPreview.placement?.prioritized === true)"
+      >
+        放到這裡設為優先
+      </p>
+    </div>
+    <ul ref="listEl" aria-label="模組清單" class="relative max-h-[28rem] space-y-2.5 overflow-y-auto py-1.5 pr-1">
+      <!-- 拖曳時的插入線，不佔版面 -->
+      <li
+        v-if="dragPreview && dragPreview.lineTop !== null"
+        aria-hidden="true"
+        class="bg-primary-bright pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full"
+        :style="{ top: `${dragPreview.lineTop - 1}px` }"
+      ></li>
       <template v-for="(m, index) in scheduler.state.modules" :key="m.id">
         <!-- 優先項目與其他項目的分界 -->
         <li
@@ -141,8 +180,25 @@ function runImport() {
           :aria-label="m.name"
           :data-module-id="m.id"
           class="rounded-inset border-line bg-sunken hover:bg-sunken-strong/80 border p-3 transition"
+          :class="{ 'opacity-40': dragPreview?.id === m.id }"
         >
           <div class="flex items-center gap-1.5">
+            <!-- 只給滑鼠與觸控用；用鍵盤的人用旁邊的按鈕做一樣的事 -->
+            <span
+              aria-hidden="true"
+              title="拖曳調整優先順序"
+              class="text-muted hover:text-ink -ml-1.5 grid h-7 w-5 shrink-0 cursor-grab touch-none place-items-center select-none active:cursor-grabbing"
+              @pointerdown="startDrag($event, m.id)"
+            >
+              <svg class="size-4" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+                <circle cx="5.5" cy="3.5" r="1.25" />
+                <circle cx="10.5" cy="3.5" r="1.25" />
+                <circle cx="5.5" cy="8" r="1.25" />
+                <circle cx="10.5" cy="8" r="1.25" />
+                <circle cx="5.5" cy="12.5" r="1.25" />
+                <circle cx="10.5" cy="12.5" r="1.25" />
+              </svg>
+            </span>
             <PriorityBadge v-if="index < scheduler.state.priorityCount" :rank="index + 1" />
             <p class="text-ink min-w-0 flex-1 truncate text-sm font-bold" :title="m.name">{{ m.name }}</p>
             <template v-if="index < scheduler.state.priorityCount">
@@ -279,5 +335,22 @@ function runImport() {
         </li>
       </template>
     </ul>
+    <!-- 全部都是優先項目時，拖曳中在清單下方顯示其他項目的放置區 -->
+    <p
+      v-if="dragPreview?.zone === 'below'"
+      aria-hidden="true"
+      class="rounded-inset mt-2 grid h-7 place-items-center border border-dashed text-[11px] font-semibold"
+      :class="dropZoneClass(dragPreview.placement?.prioritized === false)"
+    >
+      放到這裡取消優先
+    </p>
+    <p
+      v-if="dragPreview"
+      aria-hidden="true"
+      class="rounded-control bg-chrome text-on-chrome pointer-events-none fixed z-50 px-2 py-1 text-xs font-semibold whitespace-nowrap shadow-lg"
+      :style="{ left: `${dragPreview.x + 14}px`, top: `${dragPreview.y - 30}px` }"
+    >
+      {{ dragHint }}
+    </p>
   </section>
 </template>

@@ -186,6 +186,7 @@ export function createScheduler(storage: StorageLike | undefined, today: string)
     setDuration,
     addBlocker,
     removeBlocker,
+    placeInOrder,
     prioritize,
     deprioritize,
     movePriority,
