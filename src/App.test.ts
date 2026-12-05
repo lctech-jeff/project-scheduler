@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from './App.vue'
 import { modulesToCsv } from './domain/csv'
-import { STORAGE_KEY } from './domain/storage'
+import { createDefaultState, saveState, STORAGE_KEY } from './domain/storage'
+import type { WorkModule } from './domain/types'
 
 const TODAY = '2026-12-03' // 週四
 
@@ -21,6 +22,21 @@ function memoryStorage() {
 }
 
 type FakeStorage = ReturnType<typeof memoryStorage>
+
+/** 已經存了這些模組（其他設定用預設值）的 storage */
+function storageWith(modules: WorkModule[]) {
+  const storage = memoryStorage()
+  saveState(storage, { ...createDefaultState(TODAY), modules })
+  return storage
+}
+
+/** 帳號 API ← 登入頁 ← 會員中心：登入頁等帳號 API、會員中心等登入頁；活動頁跟誰都沒有關係 */
+const CHAIN: WorkModule[] = [
+  { id: 'account', name: '帳號 API', design: 0, be: 5, fe: 0, qa: 2, blockers: [] },
+  { id: 'login', name: '登入頁', design: 3, be: 0, fe: 5, qa: 2, blockers: ['account'] },
+  { id: 'member', name: '會員中心', design: 3, be: 3, fe: 5, qa: 2, blockers: ['login'] },
+  { id: 'event', name: '活動頁', design: 3, be: 3, fe: 5, qa: 2, blockers: [] },
+]
 
 function renderApp(storage: Pick<Storage, 'getItem' | 'setItem'> = memoryStorage()) {
   const user = userEvent.setup()
@@ -44,6 +60,18 @@ function savedState(storage: FakeStorage) {
 
 function moduleItem(name: string) {
   return within(moduleList()).getByRole('listitem', { name })
+}
+
+function ganttChart() {
+  return within(screen.getByRole('region', { name: '排程甘特圖' }))
+}
+
+function relationGraph() {
+  return within(screen.getByRole('region', { name: '前置阻擋關係圖' }))
+}
+
+function blockerCheckbox(group: '要等這些項目完成（前置）' | '這些項目在等它（下游）', name: string) {
+  return within(relationGraph().getByRole('group', { name: group })).getByRole<HTMLInputElement>('checkbox', { name })
 }
 
 function totalDays() {
@@ -150,6 +178,116 @@ describe('前置阻擋', () => {
 
     expect(within(item).getByRole('alert').textContent).toContain('循環')
     expect(within(item).queryByRole('button', { name: '移除前置阻擋 會員中心改版' })).toBeNull()
+  })
+})
+
+describe('前置阻擋關係', () => {
+  it('在甘特圖點項目名稱，標出它的前置、下游與間接關係；再點一次取消', async () => {
+    const { user } = renderApp(storageWith(CHAIN))
+    const gantt = ganttChart()
+
+    await user.click(gantt.getByRole('button', { name: '帳號 API' }))
+    expect(gantt.getByRole('button', { pressed: true }).textContent).toContain('帳號 API')
+    expect(gantt.getByRole('button', { name: '登入頁 下游' })).toBeTruthy()
+    expect(gantt.getByRole('button', { name: '會員中心 間接下游' })).toBeTruthy()
+    expect(gantt.getByRole('button', { name: '活動頁' })).toBeTruthy()
+
+    await user.click(gantt.getByRole('button', { name: '會員中心 間接下游' }))
+    expect(gantt.getByRole('button', { name: '登入頁 前置' })).toBeTruthy()
+    expect(gantt.getByRole('button', { name: '帳號 API 間接前置' })).toBeTruthy()
+
+    await user.click(gantt.getByRole('button', { name: '會員中心' }))
+    expect(gantt.queryAllByRole('button', { pressed: true })).toEqual([])
+    expect(gantt.getByRole('button', { name: '帳號 API' })).toBeTruthy()
+  })
+
+  it('在甘特圖選的項目，在關係圖右側勾選它要等誰、誰在等它；取消勾選就移除', async () => {
+    const { user } = renderApp(storageWith(CHAIN))
+    const gantt = ganttChart()
+
+    await user.click(gantt.getByRole('button', { name: '活動頁' }))
+    expect(relationGraph().getByRole('heading', { name: '活動頁' })).toBeTruthy()
+
+    await user.click(blockerCheckbox('要等這些項目完成（前置）', '帳號 API'))
+    expect(within(moduleItem('活動頁')).getByRole('button', { name: '移除前置阻擋 帳號 API' })).toBeTruthy()
+    expect(relationGraph().getByRole('button', { name: '帳號 API 前置' })).toBeTruthy()
+
+    await user.click(blockerCheckbox('這些項目在等它（下游）', '會員中心'))
+    expect(within(moduleItem('會員中心')).getByRole('button', { name: '移除前置阻擋 活動頁' })).toBeTruthy()
+    expect(gantt.getByRole('button', { name: '會員中心 下游' })).toBeTruthy()
+
+    await user.click(blockerCheckbox('要等這些項目完成（前置）', '帳號 API'))
+    expect(within(moduleItem('活動頁')).queryByRole('button', { name: '移除前置阻擋 帳號 API' })).toBeNull()
+  })
+
+  it('會形成循環的選項先停用並標出「會循環」，移除造成循環的阻擋後就能勾選', async () => {
+    const { user } = renderApp(storageWith(CHAIN))
+    const node = relationGraph().getByRole('button', { name: '帳號 API' })
+
+    await user.click(node)
+    // 用滑鼠選取時焦點留在原地，畫面不跳動
+    expect(document.activeElement).toBe(node)
+    // 會員中心經由登入頁在等帳號 API，帳號 API 再等它就循環了
+    const looping = blockerCheckbox('要等這些項目完成（前置）', '會員中心')
+    expect(looping.disabled).toBe(true)
+    expect(looping.getAttribute('aria-describedby')).toBeTruthy()
+    expect(document.getElementById(looping.getAttribute('aria-describedby')!)?.textContent).toBe('會循環')
+    expect(blockerCheckbox('要等這些項目完成（前置）', '活動頁').disabled).toBe(false)
+
+    await user.click(blockerCheckbox('這些項目在等它（下游）', '登入頁'))
+
+    expect(blockerCheckbox('要等這些項目完成（前置）', '會員中心').disabled).toBe(false)
+  })
+
+  it('只用鍵盤：選取關係圖上的項目後焦點移到右側，勾選前置，按完成焦點回到那個項目', async () => {
+    const { user } = renderApp(storageWith(CHAIN))
+
+    relationGraph().getByRole('button', { name: '活動頁' }).focus()
+    await user.keyboard('{Enter}')
+    expect(document.activeElement).toBe(relationGraph().getByRole('heading', { name: '活動頁' }))
+    const gantt = ganttChart()
+    expect(gantt.getByRole('button', { name: '活動頁', pressed: true })).toBeTruthy()
+
+    await user.tab()
+    expect(document.activeElement).toBe(relationGraph().getByRole('button', { name: '完成' }))
+    await user.tab()
+    await user.keyboard(' ')
+    expect(within(moduleItem('活動頁')).getByRole('button', { name: '移除前置阻擋 帳號 API' })).toBeTruthy()
+
+    await user.tab({ shift: true })
+    await user.keyboard('{Enter}')
+    // 活動頁有了前置，從「沒有阻擋關係」移進關係圖，焦點跟著回到它
+    expect(document.activeElement).toBe(relationGraph().getByRole('button', { name: '活動頁' }))
+    expect(relationGraph().queryByRole('heading', { name: '活動頁' })).toBeNull()
+  })
+
+  it('選取的項目被刪掉就取消選取；之後載入範例讓同一個項目回來，也不會再被選取', async () => {
+    const { user } = renderApp()
+    const gantt = ganttChart()
+
+    await user.click(gantt.getByRole('button', { name: '活動報名頁' }))
+    await user.click(screen.getByRole('button', { name: '刪除 活動報名頁' }))
+    await user.click(screen.getByRole('button', { name: '載入範例專案' }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: '載入範例' }))
+
+    expect(moduleNames()).toContain('活動報名頁')
+    expect(gantt.queryAllByRole('button', { pressed: true })).toEqual([])
+    expect(relationGraph().queryByRole('heading', { name: '活動報名頁' })).toBeNull()
+  })
+
+  it('存下的資料有循環阻擋時照樣畫出關係圖，在那裡取消勾選就能解開', async () => {
+    const cyclic: WorkModule[] = [
+      { ...CHAIN[0]!, blockers: ['login'] },
+      { ...CHAIN[1]!, blockers: ['account'] },
+    ]
+    const { user } = renderApp(storageWith(cyclic))
+    expect(screen.getByRole('alert').textContent).toContain('循環')
+
+    await user.click(relationGraph().getByRole('button', { name: '登入頁' }))
+    await user.click(blockerCheckbox('要等這些項目完成（前置）', '帳號 API'))
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(ganttChart().getByRole('button', { name: '登入頁' })).toBeTruthy()
   })
 })
 

@@ -37,7 +37,8 @@ function toCapacity(value: number): number {
   return Number.isFinite(value) ? Math.max(1, Math.floor(value)) : 1
 }
 
-function existingBlockers(module: WorkModule, ids: Set<string>): string[] {
+/** 模組的前置阻擋，去掉重複與指向不存在模組的 */
+export function existingBlockers(module: WorkModule, ids: Set<string>): string[] {
   return [...new Set(module.blockers)].filter(id => ids.has(id))
 }
 

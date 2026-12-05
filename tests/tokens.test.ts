@@ -32,6 +32,8 @@ const ROLES = ['design', 'be', 'fe', 'qa']
 const TEXT_PAIRS: [string, string][] = [
   ['ink', 'surface'],
   ['ink', 'canvas'],
+  ['ink', 'primary-soft'],
+  ['ink', 'sunken'],
   ['ink-mid', 'surface'],
   ['ink-soft', 'surface'],
   ['ink-soft', 'sunken-strong'],
@@ -57,6 +59,8 @@ const TEXT_PAIRS: [string, string][] = [
   ...ROLES.flatMap((role): [string, string][] => [
     [`${role}-ink`, 'surface'],
     [`${role}-ink`, `${role}-soft`],
+    // 甘特圖選取的那一列
+    [`${role}-ink`, 'primary-soft'],
   ]),
 ]
 
